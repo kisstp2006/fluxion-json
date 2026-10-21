@@ -49,7 +49,7 @@ pub fn build(b: *std.Build) void {
     const bench_mod = b.createModule(.{
         .root_source_file = b.path("examples/bench.zig"),
         .target = target,
-        .optimize = if (optimize == .debug) .ReleaseFast else optimize,
+        .optimize = if (optimize == .debug) .fast else optimize,
         .imports = &.{.{ .name = "fluxion_json", .module = mod }},
     });
     const bench = b.addExecutable(.{ .name = "fluxion-json-bench", .root_module = bench_mod });
