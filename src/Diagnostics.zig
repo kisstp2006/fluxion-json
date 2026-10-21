@@ -89,7 +89,7 @@ pub const Location = struct {
 /// characters. It reads from the start, so it costs as much as the offset is far.
 pub fn locate(source: []const u8, offset: usize) Location {
     const before = source[0..@min(offset, source.len)];
-    const line_start = if (std.mem.lastIndexOfScalar(u8, before, '\n')) |i| i + 1 else 0;
+    const line_start = if (std.mem.findScalarLast(u8, before, '\n')) |i| i + 1 else 0;
     return .{
         .line = @intCast(std.mem.count(u8, before, "\n") + 1),
         .column = @intCast(codepoints(before[line_start..]) + 1),
@@ -100,8 +100,8 @@ pub fn locate(source: []const u8, offset: usize) Location {
 pub fn setPlace(d: *Diagnostics, source: []const u8, offset: usize) void {
     const at = @min(offset, source.len);
     const before = source[0..at];
-    const line_start = if (std.mem.lastIndexOfScalar(u8, before, '\n')) |i| i + 1 else 0;
-    var line_end = std.mem.indexOfScalarPos(u8, source, at, '\n') orelse source.len;
+    const line_start = if (std.mem.findScalarLast(u8, before, '\n')) |i| i + 1 else 0;
+    var line_end = std.mem.findScalarPos(u8, source, at, '\n') orelse source.len;
     if (line_end > line_start and source[line_end - 1] == '\r') line_end -= 1;
 
     const place = locate(source, at);
@@ -189,7 +189,7 @@ fn expectPrinted(expected: []const u8, d: Diagnostics) !void {
 test "a place in the text becomes a line, a column and a caret" {
     const source = "{\n  \"volume\": 0.8\n  \"muted\": true\n}";
     var d: Diagnostics = .{};
-    d.setPlace(source, std.mem.indexOf(u8, source, "\"muted\"").?);
+    d.setPlace(source, std.mem.find(u8, source, "\"muted\"").?);
     d.setMessage("expected ',' or '}}' after an object member", .{});
     try testing.expectEqual(@as(u32, 3), d.line);
     try testing.expectEqual(@as(u32, 3), d.column);
@@ -211,7 +211,7 @@ test "a place in the text becomes a line, a column and a caret" {
 test "columns count characters, and tabs keep the caret under its place" {
     const source = "\t\"café\": x";
     var d: Diagnostics = .{};
-    d.setPlace(source, std.mem.indexOfScalar(u8, source, 'x').?);
+    d.setPlace(source, std.mem.findScalar(u8, source, 'x').?);
     d.setMessage("unexpected word", .{});
     try testing.expectEqual(@as(u32, 10), d.column);
     try expectPrinted("line 1, column 10: unexpected word\n    \t\"café\": x\n    \t        ^", d);
@@ -263,7 +263,7 @@ test "a byte of CBOR is a place too, with no line to show" {
 
 test "a message too long for its buffer ends in an ellipsis" {
     var d: Diagnostics = .{};
-    d.setMessage("{s}", .{"x" ** 400});
+    d.setMessage("{s}", .{&@as([400:0]u8, @splat('x'))});
     try testing.expectEqual(d.message_buf.len, d.message().len);
     try testing.expect(std.mem.endsWith(u8, d.message(), "..."));
 }

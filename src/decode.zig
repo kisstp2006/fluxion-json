@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
 
 const std = @import("std");
+const fx_meta = @import("fx_meta.zig");
 const Allocator = std.mem.Allocator;
 const ArenaAllocator = std.heap.ArenaAllocator;
 const testing = std.testing;
@@ -150,7 +151,7 @@ const Context = struct {
                 const token = try c.next();
                 if (token != .number) return c.wrongType(token, "a number", path);
                 const f = token.number.asFloat(T);
-                if (std.math.isInf(f) and std.mem.indexOf(u8, token.number.text, "Infinity") == null)
+                if (std.math.isInf(f) and std.mem.find(u8, token.number.text, "Infinity") == null)
                     return c.fail(error.OutOfRange, path, "{s} is too large for {s}", .{ token.number.text, @typeName(T) });
                 return f;
             },
@@ -231,7 +232,7 @@ const Context = struct {
         const token = try c.next();
         switch (token) {
             .string => |s| {
-                inline for (info.fields) |f| {
+                inline for (fx_meta.unionFields(info)) |f| {
                     if (std.mem.eql(u8, s, comptime reflect.jsonName(T, f.name))) {
                         if (f.type == void) return @unionInit(T, f.name, {});
                         return c.fail(error.WrongType, path, "\"{s}\" holds a value, so it is written {{\"{s}\": ...}}", .{ s, s });
@@ -242,7 +243,7 @@ const Context = struct {
             .object_begin => {
                 const inner = try c.next();
                 if (inner != .key) return c.fail(error.WrongType, path, "expected an object with one member, found an empty one", .{});
-                inline for (info.fields) |f| {
+                inline for (fx_meta.unionFields(info)) |f| {
                     const name = comptime reflect.jsonName(T, f.name);
                     if (std.mem.eql(u8, inner.key, name)) {
                         const step: Path = .{ .parent = path, .step = .{ .key = name } };
@@ -270,7 +271,7 @@ const Context = struct {
             const tag_step: Path = .{ .parent = path, .step = .{ .key = tag_key } };
             const tag = try c.next();
             if (tag != .string) return c.wrongType(tag, "a string naming one of the union's arms", &tag_step);
-            inline for (@typeInfo(T).@"union".fields) |f| {
+            inline for (fx_meta.unionFields(@typeInfo(T).@"union")) |f| {
                 if (std.mem.eql(u8, tag.string, comptime reflect.jsonName(T, f.name))) {
                     const Payload = if (f.type == void) struct {} else f.type;
                     const payload = try c.decodeFields(Payload, path, true, tag_key);
@@ -298,7 +299,7 @@ const Context = struct {
         var reader: Reader = .initValue(c.gpa(), tree, .{ .max_depth = c.options.max_depth, .diagnostics = c.options.diagnostics });
         defer reader.deinit();
         var inner: Context = .{ .reader = &reader, .arena = c.arena, .options = c.options };
-        inline for (@typeInfo(T).@"union".fields) |f| {
+        inline for (fx_meta.unionFields(@typeInfo(T).@"union")) |f| {
             if (std.mem.eql(u8, tag.string, comptime reflect.jsonName(T, f.name))) {
                 const Payload = if (f.type == void) struct {} else f.type;
                 const payload = try inner.decodeFields(Payload, path, false, tag_key);
@@ -313,7 +314,7 @@ const Context = struct {
     fn decodeFields(c: *Context, comptime T: type, path: ?*const Path, open: bool, comptime skip_key: ?[]const u8) Error!T {
         if (@typeInfo(T) != .@"struct" or @typeInfo(T).@"struct".is_tuple)
             @compileError("fluxion-json: a union with a json_tag holds structs, and " ++ @typeName(T) ++ " is not one");
-        const fields = @typeInfo(T).@"struct".fields;
+        const fields = fx_meta.structFields(@typeInfo(T).@"struct");
         if (!open) {
             const token = try c.next();
             if (token != .object_begin) return c.wrongType(token, "an object", path);
@@ -376,7 +377,7 @@ const Context = struct {
     }
 
     fn decodeTuple(c: *Context, comptime T: type, path: ?*const Path) Error!T {
-        const fields = @typeInfo(T).@"struct".fields;
+        const fields = fx_meta.structFields(@typeInfo(T).@"struct");
         const token = try c.next();
         if (token != .array_begin) return c.wrongType(token, "an array", path);
         var result: T = undefined;
@@ -425,11 +426,11 @@ const Context = struct {
         const token = try c.next();
         if (info.child == u8) {
             if (token != .string) return c.wrongType(token, "a string", path);
-            if (info.sentinel() != null) return try c.memory().dupeZ(u8, token.string);
+            if (info.sentinel() != null) return try c.memory().dupeSentinel(u8, token.string, 0);
             return try c.memory().dupe(u8, token.string);
         }
         if (token != .array_begin) return c.wrongType(token, "an array", path);
-        var items: std.ArrayListUnmanaged(info.child) = .empty;
+        var items: std.ArrayList(info.child) = .empty;
         defer items.deinit(c.gpa());
         while (try c.peek() != .array_end) {
             const step: Path = .{ .parent = path, .step = .{ .index = items.items.len } };
@@ -446,8 +447,9 @@ const Context = struct {
 
     fn decodeArrayList(c: *Context, comptime T: type, path: ?*const Path) Error!T {
         const items = try c.decodeSlice(@FieldType(T, "items"), path);
-        if (@hasField(T, "allocator")) return .{ .items = items, .capacity = items.len, .allocator = c.memory() };
-        return .{ .items = items, .capacity = items.len };
+        // Not a struct literal: a list has more fields than these in 0.17.
+        if (@hasField(T, "allocator")) return T.fromOwnedSlice(c.memory(), items);
+        return T.fromOwnedSlice(items);
     }
 
     fn decodeMap(c: *Context, comptime T: type, path: ?*const Path) Error!T {
@@ -556,7 +558,7 @@ const Found = struct {
 
 fn fieldNames(comptime T: type) std.StaticStringMap(usize) {
     return comptime blk: {
-        const fields = @typeInfo(T).@"struct".fields;
+        const fields = fx_meta.structFields(@typeInfo(T).@"struct");
         var entries: [fields.len]struct { []const u8, usize } = undefined;
         var count = 0;
         for (fields, 0..) |f, i| {
@@ -576,7 +578,7 @@ fn fieldNames(comptime T: type) std.StaticStringMap(usize) {
 fn fieldList(comptime T: type) []const []const u8 {
     return comptime blk: {
         var names: []const []const u8 = &.{};
-        for (@typeInfo(T).@"struct".fields) |f| {
+        for (fx_meta.structFields(@typeInfo(T).@"struct")) |f| {
             if (f.is_comptime or f.type == void or reflect.isIgnored(T, f.name)) continue;
             names = names ++ &[_][]const u8{reflect.jsonName(T, f.name)};
         }
@@ -587,12 +589,12 @@ fn fieldList(comptime T: type) []const []const u8 {
 /// A type's own name, without the file and namespaces it is declared in.
 fn shortName(comptime T: type) []const u8 {
     const full = @typeName(T);
-    return full[if (std.mem.lastIndexOfScalar(u8, full, '.')) |dot| dot + 1 else 0..];
+    return full[if (std.mem.findScalarLast(u8, full, '.')) |dot| dot + 1 else 0..];
 }
 
 fn enumNames(comptime T: type) std.StaticStringMap(T) {
     return comptime blk: {
-        const fields = @typeInfo(T).@"enum".fields;
+        const fields = fx_meta.enumFields(@typeInfo(T).@"enum");
         var entries: [fields.len]struct { []const u8, T } = undefined;
         for (fields, &entries) |f, *entry| entry.* = .{ reflect.jsonName(T, f.name), @field(T, f.name) };
         break :blk .initComptime(entries);
@@ -602,7 +604,7 @@ fn enumNames(comptime T: type) std.StaticStringMap(T) {
 fn tagList(comptime T: type) []const []const u8 {
     return comptime blk: {
         var names: []const []const u8 = &.{};
-        for (std.meta.fieldNames(T)) |name| names = names ++ &[_][]const u8{reflect.jsonName(T, name)};
+        for (fx_meta.fieldNames(T)) |name| names = names ++ &[_][]const u8{reflect.jsonName(T, name)};
         break :blk names;
     };
 }
@@ -791,12 +793,24 @@ test "arrays, tuples, vectors, pointers and fixed text" {
 }
 
 test "standard containers and Value fields" {
+    // The managed list is deprecated and so not named here; one with its shape
+    // (items, capacity, an allocator, and how to be made from a slice) is read
+    // the same.
+    const ManagedLike = struct {
+        items: [][]const u8,
+        capacity: usize,
+        allocator: Allocator,
+
+        pub fn fromOwnedSlice(allocator: Allocator, items: [][]const u8) @This() {
+            return .{ .items = items, .capacity = items.len, .allocator = allocator };
+        }
+    };
     const T = struct {
         list: std.ArrayList(u32),
-        managed_list: std.array_list.Managed([]const u8),
+        managed_list: ManagedLike,
         scores: std.StringHashMapUnmanaged(i32),
         managed_scores: std.StringHashMap(u8),
-        order: std.StringArrayHashMapUnmanaged(bool),
+        order: std.array_hash_map.String(bool),
         extra: Value,
     };
     const parsed = try expectParsed(T,

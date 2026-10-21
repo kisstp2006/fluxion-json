@@ -103,7 +103,7 @@ state: State = .start,
 /// Where the last token read or peeked begins in `input`.
 token_start: usize = 0,
 objects: [max_depth_limit / 64]u64 = @splat(0),
-scratch: std.ArrayListUnmanaged(u8) = .empty,
+scratch: std.ArrayList(u8) = .empty,
 
 const State = enum { start, value, item, item_or_end, key, key_or_end, colon, comma_or_end, done };
 const Scan = enum { decode, skip };
@@ -785,10 +785,10 @@ fn skipSpaceAndComments(r: *Reader) Error!void {
 fn comment(r: *Reader, at: usize) Error!usize {
     const in = r.input;
     if (at + 1 < in.len and in[at + 1] == '/') {
-        return std.mem.indexOfScalarPos(u8, in, at + 2, '\n') orelse in.len;
+        return std.mem.findScalarPos(u8, in, at + 2, '\n') orelse in.len;
     }
     if (at + 1 < in.len and in[at + 1] == '*') {
-        const end = std.mem.indexOfPos(u8, in, at + 2, "*/") orelse
+        const end = std.mem.findPos(u8, in, at + 2, "*/") orelse
             return r.fail(at, "this comment is never closed: its */ is missing", .{});
         return end + 2;
     }
@@ -868,9 +868,9 @@ fn innermostOpening(r: *const Reader) usize {
             }
         },
         '/' => if (i + 1 < in.len and in[i + 1] == '/') {
-            i = std.mem.indexOfScalarPos(u8, in, i, '\n') orelse in.len;
+            i = std.mem.findScalarPos(u8, in, i, '\n') orelse in.len;
         } else if (i + 1 < in.len and in[i + 1] == '*') {
-            i = (std.mem.indexOfPos(u8, in, i + 2, "*/") orelse in.len) + 1;
+            i = (std.mem.findPos(u8, in, i + 2, "*/") orelse in.len) + 1;
         },
         else => {},
     };
@@ -908,7 +908,7 @@ fn found(r: *const Reader, at: usize) Found {
 const Tree = struct {
     root: Value,
     started: bool = false,
-    stack: std.ArrayListUnmanaged(Frame) = .empty,
+    stack: std.ArrayList(Frame) = .empty,
     number_buf: [number.max_float_len]u8 = undefined,
 
     const Frame = struct {
@@ -959,7 +959,7 @@ fn treeEmit(r: *Reader, value: Value) Error!Token {
     switch (value) {
         .null => return .null,
         .bool => |b| return .{ .bool = b },
-        .int => |i| return .{ .number = .{ .text = std.fmt.bufPrint(&t.number_buf, "{d}", .{i}) catch unreachable } },
+        .int => |i| return .{ .number = .{ .text = std.mem.print(&t.number_buf, "{d}", .{i}) catch unreachable } },
         .float => |f| return .{ .number = .{ .text = floatText(&t.number_buf, f) } },
         .string => |s| return .{ .string = s },
         .array, .object => {
@@ -986,9 +986,9 @@ fn floatText(buf: *[number.max_float_len]u8, f: f64) []const u8 {
 // that read back as the value it holds, whatever width it was written in.
 
 const Cbor = struct {
-    stack: std.ArrayListUnmanaged(Frame) = .empty,
+    stack: std.ArrayList(Frame) = .empty,
     /// Where a byte string's base64 goes: its bytes may be in `scratch`.
-    base64: std.ArrayListUnmanaged(u8) = .empty,
+    base64: std.ArrayList(u8) = .empty,
     number_buf: [number.max_float_len]u8 = undefined,
     done: bool = false,
 

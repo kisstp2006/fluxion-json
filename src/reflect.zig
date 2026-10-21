@@ -15,6 +15,7 @@
 //! ```
 
 const std = @import("std");
+const fx_meta = @import("fx_meta.zig");
 const testing = std.testing;
 
 const Value = @import("value.zig").Value;
@@ -65,8 +66,14 @@ pub fn isArrayList(comptime T: type) bool {
     if (info != .@"struct" or !@hasField(T, "items") or !@hasField(T, "capacity")) return false;
     const items = @typeInfo(@FieldType(T, "items"));
     if (items != .pointer or items.pointer.size != .slice) return false;
-    const fields = info.@"struct".fields.len;
-    return fields == 2 or (fields == 3 and @hasField(T, "allocator"));
+    // A list is its items and capacity; the managed one has its allocator
+    // beside them and, since 0.17, a lock that catches a pointer kept across
+    // a growth. Anything else is a struct of its own.
+    inline for (info.@"struct".field_names) |name| {
+        if (!std.mem.eql(u8, name, "items") and !std.mem.eql(u8, name, "capacity") and
+            !std.mem.eql(u8, name, "allocator") and !std.mem.eql(u8, name, "pointer_stability")) return false;
+    }
+    return true;
 }
 
 pub const MapKind = enum {
@@ -89,9 +96,9 @@ pub fn MapValue(comptime T: type) type {
 
 /// Field indexes in declaration order, or in the alphabetical order of the
 /// names they are written as.
-pub fn fieldOrder(comptime T: type, comptime sorted: bool) *const [@typeInfo(T).@"struct".fields.len]usize {
+pub fn fieldOrder(comptime T: type, comptime sorted: bool) *const [fx_meta.structFields(@typeInfo(T).@"struct").len]usize {
     return comptime blk: {
-        const fields = @typeInfo(T).@"struct".fields;
+        const fields = fx_meta.structFields(@typeInfo(T).@"struct");
         @setEvalBranchQuota(100_000);
         var order: [fields.len]usize = undefined;
         for (&order, 0..) |*slot, i| slot.* = i;
@@ -117,7 +124,7 @@ pub fn deepEql(a: anytype, b: @TypeOf(a)) bool {
     if (comptime mapKind(T) != null) return a.count() == 0 and b.count() == 0;
     switch (@typeInfo(T)) {
         .@"struct" => |info| {
-            inline for (info.fields) |f| if (!deepEql(@field(a, f.name), @field(b, f.name))) return false;
+            inline for (fx_meta.structFields(info)) |f| if (!deepEql(@field(a, f.name), @field(b, f.name))) return false;
             return true;
         },
         .@"union" => |info| {
@@ -158,7 +165,7 @@ pub fn deepEql(a: anytype, b: @TypeOf(a)) bool {
 pub fn check(comptime T: type) void {
     comptime {
         if (@hasDecl(T, "json_rename")) {
-            for (std.meta.fieldNames(@TypeOf(T.json_rename))) |name| if (!hasMember(T, name))
+            for (fx_meta.fieldNames(@TypeOf(T.json_rename))) |name| if (!hasMember(T, name))
                 @compileError("fluxion-json: " ++ @typeName(T) ++ ".json_rename names ." ++ name ++ ", which " ++ @typeName(T) ++ " does not have");
         }
         if (@hasDecl(T, "json_ignore")) {
@@ -232,11 +239,13 @@ test "sorted order is by the name a field is written as" {
 
 test "the standard containers are recognised" {
     try testing.expect(isArrayList(std.ArrayList(u8)));
-    try testing.expect(isArrayList(std.array_list.Managed(u8)));
+    // The managed list is deprecated and so not named here, but a list with its
+    // shape is still one: its items, capacity and an allocator.
+    try testing.expect(isArrayList(struct { items: []u8, capacity: usize, allocator: std.mem.Allocator }));
     try testing.expect(!isArrayList(struct { items: []u8, capacity: usize, other: u8 }));
     try testing.expectEqual(MapKind.unordered, mapKind(std.StringHashMap(u8)).?);
     try testing.expectEqual(MapKind.unordered, mapKind(std.StringHashMapUnmanaged(u8)).?);
-    try testing.expectEqual(MapKind.ordered, mapKind(std.StringArrayHashMapUnmanaged(u8)).?);
+    try testing.expectEqual(MapKind.ordered, mapKind(std.array_hash_map.String(u8)).?);
     try testing.expectEqual(@as(?MapKind, null), mapKind(std.AutoHashMap(u32, u8)));
 }
 

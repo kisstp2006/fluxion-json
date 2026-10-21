@@ -243,7 +243,7 @@ fn randomValue(doc: json.Document, random: std.Random, depth: usize) !Value {
         },
         4, 5 => blk: {
             const pieces = [_][]const u8{ "a", "Z", " ", "\"", "\\", "/", "\n", "\t", "\x01", "é", "中", "😀", "\u{2028}", "~1", "{}", "[]", ",", ":" };
-            var text: std.ArrayListUnmanaged(u8) = .empty;
+            var text: std.ArrayList(u8) = .empty;
             for (0..random.uintLessThan(usize, 12)) |_| try text.appendSlice(doc.allocator(), pieces[random.uintLessThan(usize, pieces.len)]);
             break :blk try doc.string(text.items);
         },
@@ -256,7 +256,7 @@ fn randomValue(doc: json.Document, random: std.Random, depth: usize) !Value {
             const object = try doc.object();
             for (0..random.uintLessThan(usize, 7)) |i| {
                 var name: [16]u8 = undefined;
-                const key = std.fmt.bufPrint(&name, "k{d}{s}", .{ i, if (random.boolean()) "é\"" else "" }) catch unreachable;
+                const key = std.mem.print(&name, "k{d}{s}", .{ i, if (random.boolean()) "é\"" else "" }) catch unreachable;
                 try object.put(key, try randomValue(doc, random, depth + 1));
             }
             break :blk object;
@@ -341,11 +341,11 @@ fn expectLaidOut(text: []const u8, width: usize) !void {
             depth -= 1;
             const start = starts[depth];
             const span = text[start .. reader.token_start + 1];
-            const line_start = if (std.mem.lastIndexOfScalar(u8, text[0..start], '\n')) |i| i + 1 else 0;
+            const line_start = if (std.mem.findScalarLast(u8, text[0..start], '\n')) |i| i + 1 else 0;
             const column = start - line_start;
             const one_line = try oneLineLength(span);
             errdefer std.debug.print("container at column {d}, {d} wide on one line, width {d}:\n{s}\n", .{ column, one_line, width, span });
-            if (std.mem.indexOfScalar(u8, span, '\n') != null) {
+            if (std.mem.findScalar(u8, span, '\n') != null) {
                 if (width > 0) try testing.expect(column + one_line + 1 >= width);
             } else if (width > 0 and one_line > 2) {
                 try testing.expect(column + one_line + 1 < width);
@@ -420,12 +420,12 @@ test "damaged text never crashes the reader, in any syntax" {
                     buf[at] = random.int(u8);
                 },
                 1 => if (len < buf.len) {
-                    std.mem.copyBackwards(u8, buf[at + 1 .. len + 1], buf[at..len]);
+                    @memmove(buf[at + 1 .. len + 1][0..buf[at..len].len], buf[at..len]);
                     buf[at] = "{}[]\",:\\/*'0e.-+ \nx"[random.uintLessThan(usize, 20)];
                     len += 1;
                 },
                 else => if (at < len) {
-                    std.mem.copyForwards(u8, buf[at .. len - 1], buf[at + 1 .. len]);
+                    @memmove(buf[at .. len - 1][0..buf[at + 1 .. len].len], buf[at + 1 .. len]);
                     len -= 1;
                 },
             }
@@ -469,12 +469,12 @@ test "damaged CBOR never crashes the reader, and valid agrees with parse" {
                     buf[at] = random.int(u8);
                 },
                 1 => if (len < buf.len) {
-                    std.mem.copyBackwards(u8, buf[at + 1 .. len + 1], buf[at..len]);
+                    @memmove(buf[at + 1 .. len + 1][0..buf[at..len].len], buf[at..len]);
                     buf[at] = if (random.boolean()) random.int(u8) else "\xff\x9f\xbf\x7f\x5f\x18\x1b\xf9\xfb\xc2\xd9\x00"[random.uintLessThan(usize, 12)];
                     len += 1;
                 },
                 else => if (at < len) {
-                    std.mem.copyForwards(u8, buf[at .. len - 1], buf[at + 1 .. len]);
+                    @memmove(buf[at .. len - 1][0..buf[at + 1 .. len].len], buf[at + 1 .. len]);
                     len -= 1;
                 },
             }
@@ -589,5 +589,10 @@ fn everything(gpa: std.mem.Allocator) !void {
 }
 
 test "every allocation that can fail, failing, leaks nothing" {
+    // The first run in a process meets a testing allocator that resizes in
+    // place less often than it will later (Zig 0.17: 62 allocations, then 61),
+    // and the check wants every run to make as many as the first did. One run
+    // to warm it up.
+    try everything(testing.allocator);
     try testing.checkAllAllocationFailures(testing.allocator, everything, .{});
 }

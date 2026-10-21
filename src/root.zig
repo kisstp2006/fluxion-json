@@ -351,7 +351,7 @@ test "a file saved and loaded again" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     var path_buf: [128]u8 = undefined;
-    const path = try std.fmt.bufPrint(&path_buf, ".zig-cache/tmp/{s}/saves/slot1.json", .{tmp.sub_path});
+    const path = try std.mem.print(&path_buf, ".zig-cache/tmp/{s}/saves/slot1.json", .{tmp.sub_path});
 
     try save(testing.io, path, Config{ .title = "saved" }, .{ .indent = 2 });
     const loaded = try loadAs(Config, testing.allocator, testing.io, path, .{});
@@ -395,7 +395,7 @@ test "a CBOR file saved and loaded again, and one that is broken" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     var path_buf: [128]u8 = undefined;
-    const path = try std.fmt.bufPrint(&path_buf, ".zig-cache/tmp/{s}/saves/slot1.cbor", .{tmp.sub_path});
+    const path = try std.mem.print(&path_buf, ".zig-cache/tmp/{s}/saves/slot1.cbor", .{tmp.sub_path});
 
     try save(testing.io, path, Config{ .title = "saved" }, .{ .format = .cbor });
     const bytes = try Io.Dir.cwd().readFileAlloc(testing.io, path, testing.allocator, .unlimited);
@@ -412,14 +412,14 @@ test "a CBOR file saved and loaded again, and one that is broken" {
 
     try tmp.dir.writeFile(testing.io, .{ .sub_path = "broken.cbor", .data = "\xD9\xD9\xF7\xA1\x61\x61" });
     var broken_buf: [128]u8 = undefined;
-    const broken = try std.fmt.bufPrint(&broken_buf, ".zig-cache/tmp/{s}/broken.cbor", .{tmp.sub_path});
+    const broken = try std.mem.print(&broken_buf, ".zig-cache/tmp/{s}/broken.cbor", .{tmp.sub_path});
     var diagnostics: Diagnostics = .{};
     try testing.expectError(error.SyntaxError, load(testing.allocator, testing.io, broken, .{ .diagnostics = &diagnostics }));
     var buf: [256]u8 = undefined;
     var w: Io.Writer = .fixed(&buf);
     try w.print("{f}", .{diagnostics});
     var expected_buf: [256]u8 = undefined;
-    const expected = try std.fmt.bufPrint(&expected_buf, "{s}: byte 6: the CBOR ends before the map opened at byte 3 is closed", .{broken});
+    const expected = try std.mem.print(&expected_buf, "{s}: byte 6: the CBOR ends before the map opened at byte 3 is closed", .{broken});
     try testing.expectEqualStrings(expected, w.buffered());
 }
 
@@ -428,7 +428,7 @@ test "diagnostics from a file name it" {
     defer tmp.cleanup();
     try tmp.dir.writeFile(testing.io, .{ .sub_path = "broken.json", .data = "{\n  \"volume\": 0.8\n  \"muted\": true\n}\n" });
     var path_buf: [128]u8 = undefined;
-    const path = try std.fmt.bufPrint(&path_buf, ".zig-cache/tmp/{s}/broken.json", .{tmp.sub_path});
+    const path = try std.mem.print(&path_buf, ".zig-cache/tmp/{s}/broken.json", .{tmp.sub_path});
 
     var diagnostics: Diagnostics = .{};
     try testing.expectError(error.SyntaxError, load(testing.allocator, testing.io, path, .{ .diagnostics = &diagnostics }));
@@ -436,7 +436,7 @@ test "diagnostics from a file name it" {
     var w: Io.Writer = .fixed(&buf);
     try w.print("{f}", .{diagnostics});
     var expected_buf: [512]u8 = undefined;
-    const expected = try std.fmt.bufPrint(&expected_buf,
+    const expected = try std.mem.print(&expected_buf,
         \\{s}:3:3: expected ',' or '}}' after an object member, found '"'
         \\      "muted": true
         \\      ^

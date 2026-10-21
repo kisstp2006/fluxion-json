@@ -130,7 +130,7 @@ test "settings survive a save and a load, and only what changed is written" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
     var path_buf: [128]u8 = undefined;
-    const path = try std.fmt.bufPrint(&path_buf, ".zig-cache/tmp/{s}/settings.json", .{tmp.sub_path});
+    const path = try std.mem.print(&path_buf, ".zig-cache/tmp/{s}/settings.json", .{tmp.sub_path});
 
     const changed: Settings = .{ .volume = 0.5, .bindings = &.{.{ .action = "jump", .key = "space" }} };
     try json.save(std.testing.io, path, changed, .{ .skip_defaults = true });

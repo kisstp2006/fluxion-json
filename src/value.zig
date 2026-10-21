@@ -235,7 +235,7 @@ pub const Value = union(enum) {
 var no_values: [0]Value = .{};
 
 pub const Array = struct {
-    list: std.ArrayListUnmanaged(Value) = .empty,
+    list: std.ArrayList(Value) = .empty,
     arena: *ArenaAllocator,
 
     pub fn items(a: *const Array) []Value {
@@ -359,7 +359,7 @@ pub const Object = struct {
     /// A member by a JSON Pointer segment, in which `~1` stands for `/` and
     /// `~0` for `~`.
     fn getEscaped(o: *const Object, segment: []const u8) Value {
-        if (std.mem.indexOfScalar(u8, segment, '~') == null) return o.get(segment);
+        if (std.mem.findScalar(u8, segment, '~') == null) return o.get(segment);
         for (o.map.keys(), o.map.values()) |key, value| {
             if (pointerSegmentIs(segment, key)) return value;
         }
@@ -518,11 +518,11 @@ pub const Builder = struct {
     duplicates: DuplicateKeys = .last,
     diagnostics: ?*Diagnostics = null,
     source: []const u8 = "",
-    values: std.ArrayListUnmanaged(Value) = .empty,
-    names: std.ArrayListUnmanaged([]const u8) = .empty,
-    frames: std.ArrayListUnmanaged(Frame) = .empty,
+    values: std.ArrayList(Value) = .empty,
+    names: std.ArrayList([]const u8) = .empty,
+    frames: std.ArrayList(Frame) = .empty,
     /// A string arriving in parts, gathered until it ends.
-    parts: std.ArrayListUnmanaged(u8) = .empty,
+    parts: std.ArrayList(u8) = .empty,
     root: ?Value = null,
 
     const Frame = struct {

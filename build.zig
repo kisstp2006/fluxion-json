@@ -38,7 +38,7 @@ pub fn build(b: *std.Build) void {
 
     const run_demo = b.addRunArtifact(demo);
     run_demo.step.dependOn(b.getInstallStep());
-    if (b.args) |args| run_demo.addArgs(args);
+    run_demo.addPassthruArgs();
     b.step("example", "A tour: read, change, write, load and save").dependOn(&run_demo.step);
 
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{
@@ -49,12 +49,12 @@ pub fn build(b: *std.Build) void {
     const bench_mod = b.createModule(.{
         .root_source_file = b.path("examples/bench.zig"),
         .target = target,
-        .optimize = if (optimize == .Debug) .ReleaseFast else optimize,
+        .optimize = if (optimize == .debug) .ReleaseFast else optimize,
         .imports = &.{.{ .name = "fluxion_json", .module = mod }},
     });
     const bench = b.addExecutable(.{ .name = "fluxion-json-bench", .root_module = bench_mod });
     const run_bench = b.addRunArtifact(bench);
-    if (b.args) |args| run_bench.addArgs(args);
+    run_bench.addPassthruArgs();
     b.step("bench", "Time reading and writing against std.json").dependOn(&run_bench.step);
 }
 
@@ -66,14 +66,14 @@ fn wasmCheck(b: *std.Build) *std.Build.Step.Compile {
     const json = b.createModule(.{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
-        .optimize = .ReleaseSmall,
+        .optimize = .small,
     });
     const check = b.addExecutable(.{
         .name = "fluxion-json-wasm-check",
         .root_module = b.createModule(.{
             .root_source_file = b.path("src/wasm_check.zig"),
             .target = target,
-            .optimize = .ReleaseSmall,
+            .optimize = .small,
             .imports = &.{.{ .name = "fluxion_json", .module = json }},
         }),
     });

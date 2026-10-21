@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
 
 const std = @import("std");
+const fx_meta = @import("fx_meta.zig");
 const testing = std.testing;
 
 const Writer = @import("Writer.zig");
@@ -125,13 +126,13 @@ fn writeItems(w: *Writer, items: anytype) Writer.Error!void {
 fn writeEnum(w: *Writer, value: anytype) Writer.Error!void {
     const T = @TypeOf(value);
     const info = @typeInfo(T).@"enum";
-    if (info.is_exhaustive) switch (value) {
+    if ((info.mode == .exhaustive)) switch (value) {
         inline else => |tag| return w.writeString(comptime reflect.jsonName(T, @tagName(tag))),
     };
-    inline for (info.fields) |f| {
-        if (@intFromEnum(value) == f.value) return w.writeString(comptime reflect.jsonName(T, f.name));
+    inline for (fx_meta.enumFields(info)) |f| {
+        if (@backingInt(value) == f.value) return w.writeString(comptime reflect.jsonName(T, f.name));
     }
-    return w.writeInt(@intFromEnum(value));
+    return w.writeInt(@backingInt(value));
 }
 
 fn writeUnion(w: *Writer, value: anytype) Writer.Error!void {
@@ -163,7 +164,7 @@ fn writeStruct(w: *Writer, value: anytype) Writer.Error!void {
     const info = @typeInfo(T).@"struct";
     if (info.is_tuple) {
         try w.beginArray();
-        inline for (info.fields) |f| try write(w, @field(value, f.name));
+        inline for (fx_meta.structFields(info)) |f| try write(w, @field(value, f.name));
         return w.endArray();
     }
     if (comptime reflect.isArrayList(T)) return writeItems(w, value.items);
@@ -175,7 +176,7 @@ fn writeStruct(w: *Writer, value: anytype) Writer.Error!void {
 
 fn writeMembers(w: *Writer, value: anytype) Writer.Error!void {
     const T = @TypeOf(value);
-    const fields = @typeInfo(T).@"struct".fields;
+    const fields = fx_meta.structFields(@typeInfo(T).@"struct");
     if (fields.len == 0) return;
     const order = if (w.options.sort_keys) reflect.fieldOrder(T, true) else reflect.fieldOrder(T, false);
     for (order) |index| switch (index) {
@@ -184,7 +185,7 @@ fn writeMembers(w: *Writer, value: anytype) Writer.Error!void {
     };
 }
 
-fn writeMember(w: *Writer, value: anytype, comptime f: std.builtin.Type.StructField) Writer.Error!void {
+fn writeMember(w: *Writer, value: anytype, comptime f: fx_meta.StructField) Writer.Error!void {
     const T = @TypeOf(value);
     if (f.type == void or comptime reflect.isIgnored(T, f.name)) return;
     const member = @field(value, f.name);
@@ -350,7 +351,7 @@ test "the standard containers" {
     try list.appendSlice(testing.allocator, &.{ 1, 2, 3 });
     try expectJson("[1,2,3]", list, .{});
 
-    var ordered: std.StringArrayHashMapUnmanaged(u8) = .empty;
+    var ordered: std.array_hash_map.String(u8) = .empty;
     defer ordered.deinit(testing.allocator);
     try ordered.put(testing.allocator, "zeta", 1);
     try ordered.put(testing.allocator, "alpha", 2);
@@ -361,7 +362,7 @@ test "the standard containers" {
     defer unordered.deinit();
     var names: [200][8]u8 = undefined;
     for (&names, 0..) |*name, i| {
-        _ = std.fmt.bufPrint(name, "key{d:0>5}", .{199 - i}) catch unreachable;
+        _ = std.mem.print(name, "key{d:0>5}", .{199 - i}) catch unreachable;
         try unordered.put(name, @intCast(199 - i));
     }
     var out: std.Io.Writer.Allocating = .init(testing.allocator);
@@ -384,7 +385,7 @@ test "a type can write itself" {
 
         pub fn toJson(c: @This(), w: *Writer) Writer.Error!void {
             var buf: [7]u8 = undefined;
-            try w.writeString(std.fmt.bufPrint(&buf, "#{x:0>2}{x:0>2}{x:0>2}", .{ c.r, c.g, c.b }) catch unreachable);
+            try w.writeString(std.mem.print(&buf, "#{x:0>2}{x:0>2}{x:0>2}", .{ c.r, c.g, c.b }) catch unreachable);
         }
     };
     try expectJson("{\"sky\":\"#87ceeb\"}", .{ .sky = Color{ .r = 0x87, .g = 0xce, .b = 0xeb } }, .{});

@@ -1,6 +1,6 @@
 # Fluxion JSON
 
-Read, write, load and save JSON in Zig 0.16: straight into your own types, or
+Read, write, load and save JSON in Zig 0.17: straight into your own types, or
 as a tree to walk and change, with the calls you already know from
 JavaScript, Python, C# and Rust.
 

@@ -214,7 +214,7 @@ test "integers of every width are written in full" {
     for (0..10_000) |_| {
         const value = prng.random().int(i64);
         var expected: [32]u8 = undefined;
-        try testing.expectEqualStrings(try std.fmt.bufPrint(&expected, "{d}", .{value}), formatInt(&buf, value));
+        try testing.expectEqualStrings(try std.mem.print(&expected, "{d}", .{value}), formatInt(&buf, value));
     }
 }
 

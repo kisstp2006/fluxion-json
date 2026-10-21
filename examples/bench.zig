@@ -209,12 +209,12 @@ fn makeMap(arena: std.mem.Allocator, random: std.Random) !Map {
     for (layers, 0..) |*layer, i| {
         const data = try arena.alloc(u32, size * size);
         for (data) |*tile| tile.* = if (random.uintLessThan(u8, 4) == 0) random.uintLessThan(u32, 400) else 0;
-        layer.* = .{ .name = try std.fmt.allocPrint(arena, "layer {d}", .{i}), .data = data, .opacity = 1, .visible = i != 3 };
+        layer.* = .{ .name = try arena.print("layer {d}", .{i}), .data = data, .opacity = 1, .visible = i != 3 };
     }
     const objects = try arena.alloc(Map.MapObject, 2000);
     for (objects, 0..) |*object, i| object.* = .{
         .id = @intCast(i),
-        .name = try std.fmt.allocPrint(arena, "spawn_{d}", .{i}),
+        .name = try arena.print("spawn_{d}", .{i}),
         .x = random.float(f32) * 4096,
         .y = random.float(f32) * 4096,
         .properties = .{ .hp = random.intRangeAtMost(i32, 1, 500), .team = if (random.boolean()) "red" else "blue" },
@@ -227,23 +227,23 @@ fn makeRecords(arena: std.mem.Allocator, random: std.Random) ![]const Record {
     const records = try arena.alloc(Record, 20_000);
     for (records, 0..) |*record, i| record.* = .{
         .id = @intCast(i),
-        .name = try std.fmt.allocPrint(arena, "Player {d}", .{i}),
-        .email = try std.fmt.allocPrint(arena, "player{d}@example.com", .{i}),
+        .name = try arena.print("Player {d}", .{i}),
+        .email = try arena.print("player{d}@example.com", .{i}),
         .tags = if (random.boolean()) &.{ "mage", "healer" } else &.{"rogue"},
         .active = random.boolean(),
         .score = @round(random.float(f64) * 100_000) / 100,
-        .address = .{ .city = cities[random.uintLessThan(usize, cities.len)], .zip = try std.fmt.allocPrint(arena, "{d:0>5}", .{random.uintLessThan(u32, 99999)}) },
+        .address = .{ .city = cities[random.uintLessThan(usize, cities.len)], .zip = try arena.print("{d:0>5}", .{random.uintLessThan(u32, 99999)}) },
         .bio = "Likes \"quoted\" things,\nnew lines, and café au lait.",
     };
     return records;
 }
 
-fn makeStrings(arena: std.mem.Allocator, random: std.Random) !std.StringArrayHashMapUnmanaged([]const u8) {
-    var table: std.StringArrayHashMapUnmanaged([]const u8) = .empty;
+fn makeStrings(arena: std.mem.Allocator, random: std.Random) !std.array_hash_map.String([]const u8) {
+    var table: std.array_hash_map.String([]const u8) = .empty;
     const words = [_][]const u8{ "Start", "the", "game", "Options", "Quit", "Continue", "Load", "Save", "Volume", "Inventory" };
     for (0..20_000) |i| {
-        const key = try std.fmt.allocPrint(arena, "ui.screen{d}.label{d}", .{ i / 50, i % 50 });
-        const value = try std.fmt.allocPrint(arena, "{s} {s} {s}", .{
+        const key = try arena.print("ui.screen{d}.label{d}", .{ i / 50, i % 50 });
+        const value = try arena.print("{s} {s} {s}", .{
             words[random.uintLessThan(usize, words.len)],
             words[random.uintLessThan(usize, words.len)],
             words[random.uintLessThan(usize, words.len)],

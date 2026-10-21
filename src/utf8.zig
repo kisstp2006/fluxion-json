@@ -22,6 +22,18 @@ pub fn sequenceLength(bytes: []const u8) ?usize {
     return len;
 }
 
+/// The character that is exactly `bytes`: what `std.unicode.utf8Decode` did,
+/// by the length, which is how the standard library asks it to be said now.
+pub fn decodeOne(bytes: []const u8) !u21 {
+    return switch (bytes.len) {
+        1 => bytes[0],
+        2 => std.unicode.utf8Decode2(bytes[0..2].*),
+        3 => std.unicode.utf8Decode3(bytes[0..3].*),
+        4 => std.unicode.utf8Decode4(bytes[0..4].*),
+        else => error.Utf8InvalidStartByte,
+    };
+}
+
 /// The first index from `start` of a byte that a string cannot pass over
 /// without a look: `quote`, a backslash, a control character or the first
 /// byte of a multi-byte character. Sixteen bytes at a time while it can.
@@ -115,7 +127,7 @@ fn writeString(out: *std.Io.Writer, s: []const u8, ascii: bool, comptime quoted:
         };
         if (ascii) {
             try out.writeAll(s[run..i]);
-            const cp = std.unicode.utf8Decode(s[i..][0..len]) catch unreachable;
+            const cp = decodeOne(s[i..][0..len]) catch unreachable;
             if (cp >= 0x10000) {
                 const offset = cp - 0x10000;
                 try out.print("\\u{x:0>4}\\u{x:0>4}", .{ 0xD800 + (offset >> 10), 0xDC00 + (offset & 0x3FF) });

@@ -45,7 +45,7 @@ pub const HeadError = error{
 
 pub fn readHead(bytes: []const u8) HeadError!Head {
     if (bytes.len == 0) return error.Truncated;
-    const major: Major = @enumFromInt(bytes[0] >> 5);
+    const major: Major = @fromBackingInt(@intCast(bytes[0] >> 5));
     const info: u5 = @intCast(bytes[0] & 0x1F);
     const size: u8 = switch (info) {
         0...23, indefinite => 1,
@@ -67,7 +67,7 @@ pub fn readHead(bytes: []const u8) HeadError!Head {
 }
 
 pub fn writeHead(out: *std.Io.Writer, major: Major, argument: u64) std.Io.Writer.Error!void {
-    const m = @as(u8, @intFromEnum(major)) << 5;
+    const m = @as(u8, @backingInt(major)) << 5;
     var buf: [9]u8 = undefined;
     const size: usize = if (argument < 24) blk: {
         buf[0] = m | @as(u8, @intCast(argument));
