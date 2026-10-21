@@ -420,12 +420,12 @@ test "damaged text never crashes the reader, in any syntax" {
                     buf[at] = random.int(u8);
                 },
                 1 => if (len < buf.len) {
-                    @memmove(buf[at + 1 .. len + 1][0..buf[at..len].len], buf[at..len]);
+                    @memmove(buf[at + 1 .. len + 1], buf[at..len]);
                     buf[at] = "{}[]\",:\\/*'0e.-+ \nx"[random.uintLessThan(usize, 20)];
                     len += 1;
                 },
                 else => if (at < len) {
-                    @memmove(buf[at .. len - 1][0..buf[at + 1 .. len].len], buf[at + 1 .. len]);
+                    @memmove(buf[at .. len - 1], buf[at + 1 .. len]);
                     len -= 1;
                 },
             }
@@ -469,12 +469,12 @@ test "damaged CBOR never crashes the reader, and valid agrees with parse" {
                     buf[at] = random.int(u8);
                 },
                 1 => if (len < buf.len) {
-                    @memmove(buf[at + 1 .. len + 1][0..buf[at..len].len], buf[at..len]);
+                    @memmove(buf[at + 1 .. len + 1], buf[at..len]);
                     buf[at] = if (random.boolean()) random.int(u8) else "\xff\x9f\xbf\x7f\x5f\x18\x1b\xf9\xfb\xc2\xd9\x00"[random.uintLessThan(usize, 12)];
                     len += 1;
                 },
                 else => if (at < len) {
-                    @memmove(buf[at .. len - 1][0..buf[at + 1 .. len].len], buf[at + 1 .. len]);
+                    @memmove(buf[at .. len - 1], buf[at + 1 .. len]);
                     len -= 1;
                 },
             }

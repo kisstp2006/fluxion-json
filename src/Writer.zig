@@ -759,8 +759,8 @@ fn holdFrom(w: *Writer, from: usize, is_object: bool) void {
     const l = &w.layout;
     const kept = l.event_count - from;
     const text_from = if (kept > 0) l.events[from].start else l.text_len;
-    @memmove(l.text[0 .. l.text_len - text_from][0..l.text[text_from..l.text_len].len], l.text[text_from..l.text_len]);
-    @memmove(l.events[0..kept][0..l.events[from..l.event_count].len], l.events[from..l.event_count]);
+    @memmove(l.text[0 .. l.text_len - text_from], l.text[text_from..l.text_len]);
+    @memmove(l.events[0..kept], l.events[from..l.event_count]);
     l.text_len -= text_from;
     l.event_count = @intCast(kept);
     w.startHolding(is_object);
