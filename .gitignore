@@ -1,3 +1,7 @@
 zig-out/
 .zig-cache/
 zig-pkg/
+
+# What `dotnet build` leaves next to the C# binding and its test program.
+**/bin/
+**/obj/

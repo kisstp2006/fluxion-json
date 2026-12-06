@@ -3,6 +3,7 @@
 const std = @import("std");
 const math = std.math;
 const testing = std.testing;
+const c = @import("c_api");
 
 /// A number exactly as the text wrote it. Nothing is rounded until it is
 /// asked for as a type, so `asInt(u64)` of `18446744073709551615` is exact.
@@ -11,10 +12,11 @@ pub const Number = struct {
 
     /// Written without a fraction or an exponent: `12`, `-7`, and in JSON5 `0x1F`.
     pub fn isInteger(n: Number) bool {
-        const body = unsigned(n.text);
-        if (isHex(body)) return true;
+        // In Zig, not a call: a tree asks it of every number.
+        const body = if (n.text.len > 0 and (n.text[0] == '-' or n.text[0] == '+')) n.text[1..] else n.text;
+        if (body.len > 2 and body[0] == '0' and body[1] | 0x20 == 'x') return true;
         if (body.len == 0) return false;
-        for (body) |c| if (!std.ascii.isDigit(c)) return false;
+        for (body) |ch| if (!std.ascii.isDigit(ch)) return false;
         return true;
     }
 
@@ -25,8 +27,8 @@ pub const Number = struct {
         const digits = n.text[@intFromBool(negative)..];
         if (digits.len > 0 and digits.len <= 18) {
             var magnitude: u64 = 0;
-            for (digits) |c| {
-                const digit = c -% '0';
+            for (digits) |ch| {
+                const digit = ch -% '0';
                 if (digit > 9) return n.asIntSlowly(T);
                 magnitude = magnitude * 10 + digit;
             }
@@ -47,8 +49,13 @@ pub const Number = struct {
     /// As a float of type `T`, rounded to the nearest one. A number too big
     /// for `T` becomes infinity, as it does everywhere else.
     pub fn asFloat(n: Number, comptime T: type) T {
+        if (T == f64 or T == f32) {
+            var v: T = undefined;
+            const read = if (T == f64) c.fxjs_number_to_f64 else c.fxjs_number_to_f32;
+            if (read(n.text.ptr, n.text.len, &v)) return v;
+        }
         const negative = n.text.len > 0 and n.text[0] == '-';
-        const body = unsigned(n.text);
+        const body = if (negative or (n.text.len > 0 and n.text[0] == '+')) n.text[1..] else n.text;
         if (std.mem.eql(u8, body, "Infinity")) return if (negative) -math.inf(T) else math.inf(T);
         if (std.mem.eql(u8, body, "NaN")) return math.nan(T);
         return std.fmt.parseFloat(T, n.text) catch math.nan(T);
@@ -58,36 +65,7 @@ pub const Number = struct {
 /// Whether `text` is a number as JSON itself writes one, and not only as
 /// JSON5 does.
 pub fn isJson(text: []const u8) bool {
-    var i: usize = @intFromBool(text.len > 0 and text[0] == '-');
-    if (i >= text.len) return false;
-    if (text[i] == '0') {
-        i += 1;
-    } else if (text[i] >= '1' and text[i] <= '9') {
-        while (i < text.len and std.ascii.isDigit(text[i])) i += 1;
-    } else return false;
-    if (i < text.len and text[i] == '.') {
-        i += 1;
-        const digits = i;
-        while (i < text.len and std.ascii.isDigit(text[i])) i += 1;
-        if (i == digits) return false;
-    }
-    if (i < text.len and (text[i] == 'e' or text[i] == 'E')) {
-        i += 1;
-        if (i < text.len and (text[i] == '+' or text[i] == '-')) i += 1;
-        const digits = i;
-        while (i < text.len and std.ascii.isDigit(text[i])) i += 1;
-        if (i == digits) return false;
-    }
-    return i == text.len;
-}
-
-fn unsigned(text: []const u8) []const u8 {
-    if (text.len > 0 and (text[0] == '-' or text[0] == '+')) return text[1..];
-    return text;
-}
-
-fn isHex(body: []const u8) bool {
-    return body.len > 2 and body[0] == '0' and (body[1] == 'x' or body[1] == 'X');
+    return c.fxjs_number_is_json(text.ptr, text.len);
 }
 
 /// `f` as a `T` if it is inside `T`'s range. The bounds are powers of two,
@@ -138,6 +116,12 @@ pub const max_float_len = 64;
 /// number keeps a `.0`, so it reads back as a float and not as an integer.
 /// `value` must be finite.
 pub fn formatFloat(buf: *[max_float_len]u8, value: anytype) []const u8 {
+    const T = @TypeOf(value);
+    if (@bitSizeOf(T) <= 64) {
+        const bits: @Int(.unsigned, @bitSizeOf(T)) = @bitCast(value);
+        return buf[0..c.fxjs_format_float_bits(bits, math.floatMantissaBits(T), math.floatExponentBits(T), buf)];
+    }
+    // f80 and f128: wider than the C core's floats.
     var shortest: [max_float_len]u8 = undefined;
     const sci = std.fmt.float.render(&shortest, value, .{ .mode = .scientific }) catch unreachable;
 

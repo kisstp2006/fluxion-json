@@ -471,6 +471,30 @@ Reading gains less than the size suggests because a `Number` token is text,
 whatever it was read from: a number in CBOR is written out as digits, and
 read back from them when it is asked for as a type.
 
+## From C, C3 and C#
+
+The reading, writing and number work is done by a C core, and the Zig API
+above is a layer over it: the same tokens, the same bytes out, the same
+messages. Other languages use the core directly.
+
+| | |
+| --- | --- |
+| `Code/Foundation/Serialization/fluxion_json.h` | the C API, `fxjs_` prefix; `FX_JSON_SHARED` and `FX_JSON_BUILD` pick the export macro `FX_JSON_API` |
+| `Code/Foundation/Serialization/Implementation/` | the C core, C11, with no C library needed for the static build |
+| `Code/Foundation/Serialization/C3/fluxion_json.c3` | the C3 module `fluxion::foundation::json` |
+| `Code/Foundation/Serialization/Managed/` | the C# binding, `Fluxion.Json` (.NET 10) |
+| `UnitTests/FoundationTest/Serialization/` | their tests: C, C3 and C# |
+| `src/` | the Zig API; tree values, `parseAs` and `stringify` stay in Zig |
+
+```c
+fxjs_reader r;
+fxjs_reader_options o = {FXJS_SYNTAX_JSON, FXJS_FORMAT_AUTO, 512, NULL};
+fxjs_reader_init(&r, text, length, &o, my_realloc, NULL);
+fxjs_token t;
+while (fxjs_reader_next(&r, &t) == FXJS_OK && t.kind != FXJS_END) { /* ... */ }
+fxjs_reader_free(&r);
+```
+
 ## Install
 
 ```bash
@@ -492,8 +516,10 @@ const fluxion_json = b.dependency("fluxion_json", .{ .target = target, .optimize
 exe_mod.addImport("fluxion_json", fluxion_json.module("fluxion_json"));
 ```
 
-It depends on nothing but the standard library, and builds for
-`wasm32-freestanding` as well, which the test suite checks.
+It depends on nothing but the standard library and its own C core, which
+`build.zig` compiles from source - always optimised, even in a debug build -
+into a static library the module links. It builds for `wasm32-freestanding`
+as well, which the test suite checks.
 
 ## Build
 
@@ -502,6 +528,10 @@ zig build test        # the test suite, and a browser build of the library
 zig build example     # a tour: read, change, lay out, save, load, merge, and mistakes
 zig build bench       # the timings above; -- --out json.json writes them as fluxion-bench-v1
 zig build docs        # API documentation into zig-out/docs
+zig build native      # the C core as a static and a shared library, and fluxion_json.h
+zig build test-native # the C API's tests, from C (also part of zig build test)
+zig build test-c3     # the C3 module's tests; -Dc3c=path/to/c3c if it is not on PATH
+zig build test-managed # the C# binding's tests (.NET 10); -Ddotnet=path if needed
 ```
 
 ## The tests

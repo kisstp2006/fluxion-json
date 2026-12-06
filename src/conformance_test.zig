@@ -11,7 +11,7 @@ const std = @import("std");
 const testing = std.testing;
 const json = @import("root.zig");
 const Value = json.Value;
-const hex = @import("cbor.zig").hex;
+const hex = @import("core_test.zig").hex;
 
 const must_accept = [_][]const u8{
     "[[]   ]",                                 "[\"\"]",                             "[]",                               "[\"a\"]",
@@ -366,7 +366,7 @@ fn oneLineLength(span: []const u8) !usize {
     var total: usize = 0;
     var after_key = false;
     while (try reader.next()) |token| {
-        const written = reader.pos - reader.token_start;
+        const written = reader.core.pos - reader.token_start;
         switch (token) {
             .key => {
                 total += @as(usize, if (items[depth - 1] == 0) 1 else 2) + written + 2;

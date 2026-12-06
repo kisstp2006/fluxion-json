@@ -10,7 +10,7 @@ const number = @import("number.zig");
 const Number = number.Number;
 const Reader = @import("Reader.zig");
 const Writer = @import("Writer.zig");
-const Diagnostics = @import("Diagnostics.zig");
+const Diagnostics = @import("Diagnostics.zig").Diagnostics;
 const encode = @import("encode.zig");
 const decode = @import("decode.zig");
 

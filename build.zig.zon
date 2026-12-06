@@ -2,7 +2,7 @@
 
 .{
     .name = .fluxion_json,
-    .version = "0.2.3",
+    .version = "0.3.0",
     .minimum_zig_version = "0.17.0",
     .fingerprint = 0xcdcb6f9c3d4b59b0,
     .dependencies = .{},
@@ -10,6 +10,8 @@
         "build.zig",
         "build.zig.zon",
         "src",
+        "Code",
+        "UnitTests",
         "examples",
         "README.md",
         "LICENSE",

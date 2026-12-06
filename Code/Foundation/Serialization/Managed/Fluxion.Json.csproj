@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <PackageId>Fluxion.Json</PackageId>
+    <Version>0.3.0</Version>
+    <Description>C# API for the Fluxion JSON C core: JSON, JSONC, JSON5 and CBOR, token by token.</Description>
+    <!-- Where the shared library is: `zig build native` puts it in zig-out/bin (Windows) or zig-out/lib. -->
+    <FluxionJsonNativeDir Condition="'$(FluxionJsonNativeDir)' == '' and '$(OS)' == 'Windows_NT'">$(MSBuildThisFileDirectory)../../../../zig-out/bin</FluxionJsonNativeDir>
+    <FluxionJsonNativeDir Condition="'$(FluxionJsonNativeDir)' == ''">$(MSBuildThisFileDirectory)../../../../zig-out/lib</FluxionJsonNativeDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="$(FluxionJsonNativeDir)/*fluxion_json.so;$(FluxionJsonNativeDir)/*fluxion_json.dylib;$(FluxionJsonNativeDir)/*fluxion_json.dll"
+          Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -8,7 +8,7 @@ const testing = std.testing;
 
 const Reader = @import("Reader.zig");
 const Token = Reader.Token;
-const Diagnostics = @import("Diagnostics.zig");
+const Diagnostics = @import("Diagnostics.zig").Diagnostics;
 const Number = @import("number.zig").Number;
 const reflect = @import("reflect.zig");
 const value_mod = @import("value.zig");

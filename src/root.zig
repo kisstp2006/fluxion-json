@@ -28,6 +28,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
 const testing = std.testing;
+const c = @import("c_api");
 
 const value_mod = @import("value.zig");
 const decode = @import("decode.zig");
@@ -39,7 +40,7 @@ pub const Object = value_mod.Object;
 pub const Document = @import("Document.zig");
 pub const Reader = @import("Reader.zig");
 pub const Writer = @import("Writer.zig");
-pub const Diagnostics = @import("Diagnostics.zig");
+pub const Diagnostics = @import("Diagnostics.zig").Diagnostics;
 pub const Number = @import("number.zig").Number;
 pub const Parsed = decode.Parsed;
 
@@ -129,11 +130,8 @@ pub fn Formatter(comptime T: type) type {
 /// options name - or one CBOR item JSON can hold. Allocates nothing.
 pub fn valid(text: []const u8, options: ParseOptions) bool {
     var frames: Reader.CborFrames = undefined;
-    var fixed: std.heap.FixedBufferAllocator = .init(std.mem.asBytes(&frames));
-    var reader: Reader = .init(fixed.allocator(), text, .{ .syntax = options.syntax, .format = options.format, .max_depth = options.max_depth });
-    defer reader.deinit();
-    reader.skipValue() catch return false;
-    return (reader.next() catch return false) == null;
+    const format: u8 = if (options.format) |f| @intFromEnum(f) else c.FXJS_FORMAT_AUTO;
+    return c.fxjs_valid(text.ptr, text.len, @intFromEnum(options.syntax), format, options.max_depth, &frames);
 }
 
 /// Lay JSON text out again - indented, compact, ASCII-only - without building
@@ -142,27 +140,26 @@ pub fn valid(text: []const u8, options: ParseOptions) bool {
 /// JSON into CBOR and back. The caller frees the result.
 pub fn reformat(gpa: Allocator, text: []const u8, parse_options: ParseOptions, options: WriteOptions) (Error || StringifyError)![]u8 {
     if (parse_options.diagnostics) |d| d.* = .{};
-    var reader: Reader = .init(gpa, text, decode.readerOptions(parse_options));
-    defer reader.deinit();
+    const read = decode.readerOptions(parse_options);
     var out: Io.Writer.Allocating = .init(gpa);
     defer out.deinit();
+    // The C core reads and writes straight through, token by token.
     var writer: Writer = .init(&out.writer, options);
-    while (try reader.next()) |token| {
-        const written = switch (token) {
-            .object_begin => writer.beginObject(),
-            .object_end => writer.endObject(),
-            .array_begin => writer.beginArray(),
-            .array_end => writer.endArray(),
-            .key => |name| writer.key(name),
-            .string => |s| writer.writeString(s),
-            .number => |n| writer.writeNumber(n),
-            .bool => |b| writer.writeBool(b),
-            .null => writer.writeNull(),
-        };
-        written catch |err| return switch (err) {
-            error.WriteFailed => error.OutOfMemory,
-            error.OutOfMemory, error.TooDeep, error.NonFiniteNumber => |e| e,
-        };
+    writer.sink = .{ .buffer = out.writer.buffer.ptr, .end = out.writer.end, .capacity = out.writer.buffer.len, .write = Writer.drain, .context = &out.writer };
+    var allocator = gpa;
+    const status = c.fxjs_reformat(text.ptr, text.len, &.{
+        .syntax = @intFromEnum(read.syntax),
+        .format = if (read.format) |f| @intFromEnum(f) else c.FXJS_FORMAT_AUTO,
+        .max_depth = read.max_depth,
+        .diagnostics = if (read.diagnostics) |d| d.raw() else null,
+    }, &writer.core.options, &writer.sink, Reader.reallocBytes, @ptrCast(&allocator));
+    out.writer.end = writer.sink.end;
+    switch (status) {
+        c.FXJS_OK => {},
+        c.FXJS_SYNTAX_ERROR => return error.SyntaxError,
+        c.FXJS_TOO_DEEP => return error.TooDeep,
+        c.FXJS_NON_FINITE_NUMBER => return error.NonFiniteNumber,
+        else => return error.OutOfMemory,
     }
     return out.toOwnedSlice();
 }
@@ -226,9 +223,8 @@ fn readFile(gpa: Allocator, io: Io, path: []const u8, options: ParseOptions) Io.
 
 test {
     _ = @import("number.zig");
-    _ = @import("utf8.zig");
-    _ = @import("cbor.zig");
-    _ = Diagnostics;
+    _ = @import("core_test.zig");
+    _ = @import("Diagnostics.zig");
     _ = Reader;
     _ = Writer;
     _ = value_mod;
