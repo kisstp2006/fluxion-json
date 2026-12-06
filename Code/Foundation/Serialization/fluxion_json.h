@@ -27,16 +27,14 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#if defined(_WIN32) && defined(FX_JSON_SHARED)
-# ifdef FX_JSON_BUILD
-#  define FX_JSON_API __declspec(dllexport)
-# else
-#  define FX_JSON_API __declspec(dllimport)
-# endif
-#elif defined(FX_JSON_SHARED) && defined(FX_JSON_BUILD) && defined(__GNUC__)
-# define FX_JSON_API __attribute__((visibility("default")))
-#else
+#include "fluxion_basics.h"
+
+#if !defined(FX_JSON_SHARED)
 # define FX_JSON_API
+#elif defined(FX_JSON_BUILD)
+# define FX_JSON_API FX_EXPORT
+#else
+# define FX_JSON_API FX_IMPORT
 #endif
 
 #ifdef __cplusplus

@@ -7,13 +7,7 @@
 #include <string.h>
 
 #define COLD __attribute__((cold, noinline))
-#define LIKELY(x) __builtin_expect(!!(x), 1)
-#define UNLIKELY(x) __builtin_expect(!!(x), 0)
-/* Kept out of the per-token path: inlined, its vector registers would make
-   every caller save and restore xmm6 and up (callee-saved on Windows) on
-   every token, whether it ran or not. */
-#define OUT_OF_LINE __attribute__((noinline))
-#define TRY(expr) do { int s_ = (expr); if (UNLIKELY(s_ != FXJS_OK)) return s_; } while (0)
+#define TRY(expr) do { int s_ = (expr); if (FX_UNLIKELY(s_ != FXJS_OK)) return s_; } while (0)
 
 #include "pow5_tables.inc"
 
@@ -115,9 +109,13 @@ static size_t first_set(v16 mask) {
 }
 #endif
 
+/* The run scanners are kept out of the per-token path: inlined, their
+   vector registers would make every caller save and restore xmm6 and up
+   (callee-saved on Windows) on every token, whether it ran or not. */
+
 /* The first index from `i` of a byte a string cannot pass over without a
    look: `quote`, a backslash, a control character or a byte past ASCII. */
-static OUT_OF_LINE size_t plain_run(const uint8_t *s, size_t i, size_t n, uint8_t quote) {
+static FX_NOINLINE size_t plain_run(const uint8_t *s, size_t i, size_t n, uint8_t quote) {
 #ifdef FXJS_VECTORS
     while (i + 16 <= n) {
         v16 c;
@@ -137,7 +135,7 @@ static OUT_OF_LINE size_t plain_run(const uint8_t *s, size_t i, size_t n, uint8_
 }
 
 /* The first index from `i` of a byte past ASCII. */
-static OUT_OF_LINE size_t ascii_run(const uint8_t *s, size_t i, size_t n) {
+static FX_NOINLINE size_t ascii_run(const uint8_t *s, size_t i, size_t n) {
 #ifdef FXJS_VECTORS
     while (i + 16 <= n) {
         v16 c;
@@ -1511,7 +1509,7 @@ static int string(fxjs_reader *r, uint8_t quote, bool skip, const uint8_t **text
     size_t n = r->length, opening = r->pos, start = opening + 1, i = start, len;
     for (;;) {
         i = plain_run(in, i, n, quote);
-        if (UNLIKELY(i >= n)) return unclosed_string(r, opening);
+        if (FX_UNLIKELY(i >= n)) return unclosed_string(r, opening);
         uint8_t c = in[i];
         if (c == quote) {
             r->pos = i + 1;
@@ -1527,7 +1525,7 @@ static int string(fxjs_reader *r, uint8_t quote, bool skip, const uint8_t **text
 }
 
 /* The rest of a string from its first escape at `i`, decoded into scratch. */
-static OUT_OF_LINE int escaped_string(fxjs_reader *r, uint8_t quote, bool skip, size_t i, const uint8_t **text, size_t *length) {
+static FX_NOINLINE int escaped_string(fxjs_reader *r, uint8_t quote, bool skip, size_t i, const uint8_t **text, size_t *length) {
     const uint8_t *in = r->input;
     size_t n = r->length, opening = r->pos, run = opening + 1, len;
     if (!skip) r->scratch_length = 0;
@@ -1554,7 +1552,7 @@ static OUT_OF_LINE int escaped_string(fxjs_reader *r, uint8_t quote, bool skip, 
 }
 
 /* JSON5's other white space: U+00A0, U+FEFF and the Unicode spaces. */
-static OUT_OF_LINE size_t json5_space_length(const uint8_t *s, size_t n) {
+static FX_NOINLINE size_t json5_space_length(const uint8_t *s, size_t n) {
     if (n >= 2 && s[0] == 0xC2 && s[1] == 0xA0) return 2;
     if (n < 3 || (s[0] & 0xF0) != 0xE0 || !is_continuation(s[1]) || !is_continuation(s[2])) return 0;
     uint32_t cp = ((uint32_t)(s[0] & 0x0F) << 12) | ((uint32_t)(s[1] & 0x3F) << 6) | (s[2] & 0x3F);
@@ -1565,7 +1563,7 @@ static OUT_OF_LINE size_t json5_space_length(const uint8_t *s, size_t n) {
 }
 
 /* A JSON5 key without quotes. */
-static OUT_OF_LINE int identifier(fxjs_reader *r, bool skip, const uint8_t **text, size_t *length) {
+static FX_NOINLINE int identifier(fxjs_reader *r, bool skip, const uint8_t **text, size_t *length) {
     const uint8_t *in = r->input;
     size_t n = r->length, start = r->pos, i = start;
     bool escaped = false;
@@ -1645,7 +1643,7 @@ static int skip_space_and_comments(fxjs_reader *r) {
 }
 
 static inline int skip_space(fxjs_reader *r) {
-    if (LIKELY(r->pos < r->length)) {
+    if (FX_LIKELY(r->pos < r->length)) {
         uint8_t c = r->input[r->pos];
         if (c > ' ' && c != '/' && c < 0x80) return FXJS_OK;
     }
@@ -1653,7 +1651,7 @@ static inline int skip_space(fxjs_reader *r) {
 }
 
 /* Pass over white space and the ':' or ',' before the next token. */
-static inline __attribute__((always_inline)) int settle(fxjs_reader *r) {
+static FX_ALWAYS_INLINE int settle(fxjs_reader *r) {
     TRY(skip_space(r));
     for (;;) {
         if (r->state == ST_COLON) {
@@ -2103,7 +2101,7 @@ static int advance(fxjs_reader *r, bool skip, fxjs_token *t) {
 }
 
 fxjs_status fxjs_reader_next(fxjs_reader *r, fxjs_token *token) {
-    if (LIKELY(!r->binary && !r->peeked)) return (fxjs_status)text_next(r, false, token);
+    if (FX_LIKELY(!r->binary && !r->peeked)) return (fxjs_status)text_next(r, false, token);
     return (fxjs_status)advance(r, false, token);
 }
 
@@ -2186,7 +2184,7 @@ bool fxjs_valid(const uint8_t *input, size_t length, uint8_t syntax, uint8_t for
    ========================================================================== */
 
 static int put(fxjs_sink *s, const void *bytes, size_t n) {
-    if (LIKELY(s->capacity - s->end >= n)) {
+    if (FX_LIKELY(s->capacity - s->end >= n)) {
         if (n) memcpy(s->buffer + s->end, bytes, n);
         s->end += n;
         return FXJS_OK;
@@ -2195,7 +2193,7 @@ static int put(fxjs_sink *s, const void *bytes, size_t n) {
 }
 
 static int put_byte(fxjs_sink *s, uint8_t c) {
-    if (LIKELY(s->end < s->capacity)) {
+    if (FX_LIKELY(s->end < s->capacity)) {
         s->buffer[s->end++] = c;
         return FXJS_OK;
     }
@@ -2797,7 +2795,7 @@ static int pretty_key(fxjs_writer *w, const uint8_t *name, size_t n) {
     }
 }
 
-static OUT_OF_LINE int pretty_value(fxjs_writer *w, piece p) {
+static FX_NOINLINE int pretty_value(fxjs_writer *w, piece p) {
     for (;;) {
         if (!w->holding) {
             if (w->line_depth == 0 || w->style == STYLE_EXPANDED) {
