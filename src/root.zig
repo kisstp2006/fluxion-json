@@ -130,8 +130,8 @@ pub fn Formatter(comptime T: type) type {
 /// options name - or one CBOR item JSON can hold. Allocates nothing.
 pub fn valid(text: []const u8, options: ParseOptions) bool {
     var frames: Reader.CborFrames = undefined;
-    const format: u8 = if (options.format) |f| @intFromEnum(f) else c.FXJS_FORMAT_AUTO;
-    return c.fxjs_valid(text.ptr, text.len, @intFromEnum(options.syntax), format, options.max_depth, &frames);
+    const format: u8 = if (options.format) |f| @intFromEnum(f) else c.FX_JSON_FORMAT_AUTO;
+    return c.fx_json_valid(text.ptr, text.len, @intFromEnum(options.syntax), format, options.max_depth, &frames);
 }
 
 /// Lay JSON text out again - indented, compact, ASCII-only - without building
@@ -147,18 +147,18 @@ pub fn reformat(gpa: Allocator, text: []const u8, parse_options: ParseOptions, o
     var writer: Writer = .init(&out.writer, options);
     writer.sink = .{ .buffer = out.writer.buffer.ptr, .end = out.writer.end, .capacity = out.writer.buffer.len, .write = Writer.drain, .context = &out.writer };
     var allocator = gpa;
-    const status = c.fxjs_reformat(text.ptr, text.len, &.{
+    const status = c.fx_json_reformat(text.ptr, text.len, &.{
         .syntax = @intFromEnum(read.syntax),
-        .format = if (read.format) |f| @intFromEnum(f) else c.FXJS_FORMAT_AUTO,
+        .format = if (read.format) |f| @intFromEnum(f) else c.FX_JSON_FORMAT_AUTO,
         .max_depth = read.max_depth,
         .diagnostics = if (read.diagnostics) |d| d.raw() else null,
     }, &writer.core.options, &writer.sink, Reader.reallocBytes, @ptrCast(&allocator));
     out.writer.end = writer.sink.end;
     switch (status) {
-        c.FXJS_OK => {},
-        c.FXJS_SYNTAX_ERROR => return error.SyntaxError,
-        c.FXJS_TOO_DEEP => return error.TooDeep,
-        c.FXJS_NON_FINITE_NUMBER => return error.NonFiniteNumber,
+        c.FX_JSON_OK => {},
+        c.FX_JSON_SYNTAX_ERROR => return error.SyntaxError,
+        c.FX_JSON_TOO_DEEP => return error.TooDeep,
+        c.FX_JSON_NON_FINITE_NUMBER => return error.NonFiniteNumber,
         else => return error.OutOfMemory,
     }
     return out.toOwnedSlice();

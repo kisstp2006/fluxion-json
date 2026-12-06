@@ -16,7 +16,7 @@ const std = @import("std");
 const testing = std.testing;
 const c = @import("c_api");
 
-/// The C core's `fxjs_diagnostics`, field for field, so it fills one in
+/// The C core's `fx_json_diagnostics`, field for field, so it fills one in
 /// directly.
 pub const Diagnostics = extern struct {
     /// 1-based. Zero when the problem has no place in text, as when a `Value`
@@ -39,8 +39,8 @@ pub const Diagnostics = extern struct {
     snippet_buf: [120]u8 = undefined,
 
     comptime {
-        std.debug.assert(@sizeOf(Diagnostics) == @sizeOf(c.fxjs_diagnostics));
-        std.debug.assert(@offsetOf(Diagnostics, "snippet_buf") == @offsetOf(c.fxjs_diagnostics, "snippet_buf"));
+        std.debug.assert(@sizeOf(Diagnostics) == @sizeOf(c.fx_json_diagnostics));
+        std.debug.assert(@offsetOf(Diagnostics, "snippet_buf") == @offsetOf(c.fx_json_diagnostics, "snippet_buf"));
     }
 
     /// What went wrong.
@@ -65,8 +65,8 @@ pub const Diagnostics = extern struct {
     }
 
     pub fn format(d: Diagnostics, w: *std.Io.Writer) std.Io.Writer.Error!void {
-        var buf: [c.FXJS_MAX_DIAGNOSTICS_TEXT]u8 = undefined;
-        try w.writeAll(buf[0..c.fxjs_diagnostics_format(d.raw(), &buf)]);
+        var buf: [c.FX_JSON_MAX_DIAGNOSTICS_TEXT]u8 = undefined;
+        try w.writeAll(buf[0..c.fx_json_diagnostics_format(d.raw(), &buf)]);
     }
 
     pub const Location = struct {
@@ -78,23 +78,23 @@ pub const Diagnostics = extern struct {
     /// characters. It reads from the start, so it costs as much as the offset is far.
     pub fn locate(source: []const u8, offset: usize) Location {
         var at: Location = undefined;
-        c.fxjs_locate(source.ptr, source.len, offset, &at.line, &at.column);
+        c.fx_json_locate(source.ptr, source.len, offset, &at.line, &at.column);
         return at;
     }
 
     /// Point at `offset` in `source`: line, column and the text around it.
     pub fn setPlace(d: *Diagnostics, source: []const u8, offset: usize) void {
-        c.fxjs_diagnostics_place(d.raw(), source.ptr, source.len, offset);
+        c.fx_json_diagnostics_place(d.raw(), source.ptr, source.len, offset);
     }
 
     /// Clear the place, for a problem that has none.
     pub fn setNoPlace(d: *Diagnostics) void {
-        c.fxjs_diagnostics_place_nowhere(d.raw());
+        c.fx_json_diagnostics_place_nowhere(d.raw());
     }
 
     /// Point at a byte of CBOR.
     pub fn setByte(d: *Diagnostics, offset: usize) void {
-        c.fxjs_diagnostics_place_byte(d.raw(), offset);
+        c.fx_json_diagnostics_place_byte(d.raw(), offset);
     }
 
     pub fn setMessage(d: *Diagnostics, comptime fmt: []const u8, args: anytype) void {
@@ -102,19 +102,19 @@ pub const Diagnostics = extern struct {
         var w: std.Io.Writer = .fixed(&buf);
         w.print(fmt, args) catch {};
         // One past the room says it did not all fit, and gets the "...".
-        c.fxjs_diagnostics_set_message(d.raw(), &buf, @min(w.end, d.message_buf.len + 1));
+        c.fx_json_diagnostics_set_message(d.raw(), &buf, @min(w.end, d.message_buf.len + 1));
     }
 
     pub fn setPath(d: *Diagnostics, text: []const u8) void {
-        c.fxjs_diagnostics_set_path(d.raw(), text.ptr, text.len);
+        c.fx_json_diagnostics_set_path(d.raw(), text.ptr, text.len);
     }
 
     pub fn setFile(d: *Diagnostics, name: []const u8) void {
-        c.fxjs_diagnostics_set_file(d.raw(), name.ptr, name.len);
+        c.fx_json_diagnostics_set_file(d.raw(), name.ptr, name.len);
     }
 
     /// As the C core's own struct, which it is.
-    pub fn raw(d: *const Diagnostics) *c.fxjs_diagnostics {
+    pub fn raw(d: *const Diagnostics) *c.fx_json_diagnostics {
         return @ptrCast(@constCast(d));
     }
 };

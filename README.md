@@ -479,7 +479,7 @@ messages. Other languages use the core directly.
 
 | | |
 | --- | --- |
-| `Code/Foundation/Serialization/fluxion_json.h` | the C API, `fxjs_` prefix; `FX_JSON_SHARED` and `FX_JSON_BUILD` pick the export macro `FX_JSON_API` |
+| `Code/Foundation/Serialization/fluxion_json.h` | the C API, `fx_json_` prefix; `FX_JSON_SHARED` and `FX_JSON_BUILD` pick the export macro `FX_JSON_API` |
 | `Code/Foundation/Serialization/Implementation/` | the C core, C11, with no C library needed for the static build |
 | `Code/Foundation/Serialization/C3/fluxion_json.c3` | the C3 module `fluxion::foundation::json` |
 | `Code/Foundation/Serialization/Managed/` | the C# binding, `Fluxion.Json` (.NET 10) |
@@ -487,12 +487,12 @@ messages. Other languages use the core directly.
 | `src/` | the Zig API; tree values, `parseAs` and `stringify` stay in Zig |
 
 ```c
-fxjs_reader r;
-fxjs_reader_options o = {FXJS_SYNTAX_JSON, FXJS_FORMAT_AUTO, 512, NULL};
-fxjs_reader_init(&r, text, length, &o, my_realloc, NULL);
-fxjs_token t;
-while (fxjs_reader_next(&r, &t) == FXJS_OK && t.kind != FXJS_END) { /* ... */ }
-fxjs_reader_free(&r);
+fx_json_reader r;
+fx_json_reader_options o = {FX_JSON_SYNTAX_JSON, FX_JSON_FORMAT_AUTO, 512, NULL};
+fx_json_reader_init(&r, text, length, &o, my_realloc, NULL);
+fx_json_token t;
+while (fx_json_reader_next(&r, &t) == FX_JSON_OK && t.kind != FX_JSON_END) { /* ... */ }
+fx_json_reader_free(&r);
 ```
 
 ## Install

@@ -213,52 +213,52 @@ struct CWriter
 	char[256] text;
 }
 
-extern fn uint fxjs_abi_version();
-extern fn usz fxjs_reader_size();
-extern fn usz fxjs_writer_size();
+extern fn uint fx_json_abi_version();
+extern fn usz fx_json_reader_size();
+extern fn usz fx_json_writer_size();
 
-extern fn void fxjs_diagnostics_set_file(Diagnostics* d, char* text, usz length);
-extern fn usz fxjs_diagnostics_format(Diagnostics* d, char* out);
+extern fn void fx_json_diagnostics_set_file(Diagnostics* d, char* text, usz length);
+extern fn usz fx_json_diagnostics_format(Diagnostics* d, char* out);
 
-extern fn void fxjs_reader_init(CReader* r, char* input, usz length, ReaderOptions* options, ReallocFn realloc_fn, void* context);
-extern fn void fxjs_reader_free(CReader* r);
-extern fn CInt fxjs_reader_next(CReader* r, Token* token);
-extern fn CInt fxjs_reader_peek(CReader* r, char* kind);
-extern fn CInt fxjs_reader_skip(CReader* r);
-extern fn void fxjs_reader_location(CReader* r, uint* line, uint* column);
-extern fn bool fxjs_valid(char* input, usz length, char syntax, char format, ushort max_depth, CborFrame* frames);
+extern fn void fx_json_reader_init(CReader* r, char* input, usz length, ReaderOptions* options, ReallocFn realloc_fn, void* context);
+extern fn void fx_json_reader_free(CReader* r);
+extern fn CInt fx_json_reader_next(CReader* r, Token* token);
+extern fn CInt fx_json_reader_peek(CReader* r, char* kind);
+extern fn CInt fx_json_reader_skip(CReader* r);
+extern fn void fx_json_reader_location(CReader* r, uint* line, uint* column);
+extern fn bool fx_json_valid(char* input, usz length, char syntax, char format, ushort max_depth, CborFrame* frames);
 
-extern fn bool fxjs_number_is_integer(char* text, usz length);
-extern fn bool fxjs_number_is_json(char* text, usz length);
-extern fn bool fxjs_number_to_f64(char* text, usz length, double* value);
-extern fn bool fxjs_number_to_f32(char* text, usz length, float* value);
-extern fn bool fxjs_number_to_i64(char* text, usz length, long* value);
-extern fn bool fxjs_number_to_u64(char* text, usz length, ulong* value);
-extern fn usz fxjs_format_f64(double value, char* out);
-extern fn usz fxjs_format_f32(float value, char* out);
+extern fn bool fx_json_number_is_integer(char* text, usz length);
+extern fn bool fx_json_number_is_json(char* text, usz length);
+extern fn bool fx_json_number_to_f64(char* text, usz length, double* value);
+extern fn bool fx_json_number_to_f32(char* text, usz length, float* value);
+extern fn bool fx_json_number_to_i64(char* text, usz length, long* value);
+extern fn bool fx_json_number_to_u64(char* text, usz length, ulong* value);
+extern fn usz fx_json_format_f64(double value, char* out);
+extern fn usz fx_json_format_f32(float value, char* out);
 
-extern fn void fxjs_buffer_init(Buffer* b, ReallocFn realloc_fn, void* context);
-extern fn void fxjs_buffer_free(Buffer* b);
-extern fn void fxjs_writer_init(CWriter* w, Sink* sink, WriterOptions* options);
-extern fn CInt fxjs_write_begin_object(CWriter* w);
-extern fn CInt fxjs_write_end_object(CWriter* w);
-extern fn CInt fxjs_write_begin_array(CWriter* w);
-extern fn CInt fxjs_write_end_array(CWriter* w);
-extern fn CInt fxjs_write_key(CWriter* w, char* name, usz length);
-extern fn CInt fxjs_write_null(CWriter* w);
-extern fn CInt fxjs_write_bool(CWriter* w, bool value);
-extern fn CInt fxjs_write_string(CWriter* w, char* text, usz length);
-extern fn CInt fxjs_write_begin_string(CWriter* w);
-extern fn CInt fxjs_write_string_part(CWriter* w, char* part, usz length);
-extern fn CInt fxjs_write_end_string(CWriter* w);
-extern fn CInt fxjs_write_i64(CWriter* w, long value);
-extern fn CInt fxjs_write_u64(CWriter* w, ulong value);
-extern fn CInt fxjs_write_int128(CWriter* w, bool negative, ulong lo, ulong hi);
-extern fn CInt fxjs_write_f64(CWriter* w, double value);
-extern fn CInt fxjs_write_f32(CWriter* w, float value);
-extern fn CInt fxjs_write_f16(CWriter* w, ushort bits);
-extern fn CInt fxjs_write_number(CWriter* w, char* text, usz length);
-extern fn CInt fxjs_reformat(char* input, usz length, ReaderOptions* read, WriterOptions* write, Sink* sink, ReallocFn realloc_fn, void* context);
+extern fn void fx_json_buffer_init(Buffer* b, ReallocFn realloc_fn, void* context);
+extern fn void fx_json_buffer_free(Buffer* b);
+extern fn void fx_json_writer_init(CWriter* w, Sink* sink, WriterOptions* options);
+extern fn CInt fx_json_write_begin_object(CWriter* w);
+extern fn CInt fx_json_write_end_object(CWriter* w);
+extern fn CInt fx_json_write_begin_array(CWriter* w);
+extern fn CInt fx_json_write_end_array(CWriter* w);
+extern fn CInt fx_json_write_key(CWriter* w, char* name, usz length);
+extern fn CInt fx_json_write_null(CWriter* w);
+extern fn CInt fx_json_write_bool(CWriter* w, bool value);
+extern fn CInt fx_json_write_string(CWriter* w, char* text, usz length);
+extern fn CInt fx_json_write_begin_string(CWriter* w);
+extern fn CInt fx_json_write_string_part(CWriter* w, char* part, usz length);
+extern fn CInt fx_json_write_end_string(CWriter* w);
+extern fn CInt fx_json_write_i64(CWriter* w, long value);
+extern fn CInt fx_json_write_u64(CWriter* w, ulong value);
+extern fn CInt fx_json_write_int128(CWriter* w, bool negative, ulong lo, ulong hi);
+extern fn CInt fx_json_write_f64(CWriter* w, double value);
+extern fn CInt fx_json_write_f32(CWriter* w, float value);
+extern fn CInt fx_json_write_f16(CWriter* w, ushort bits);
+extern fn CInt fx_json_write_number(CWriter* w, char* text, usz length);
+extern fn CInt fx_json_reformat(char* input, usz length, ReaderOptions* read, WriterOptions* write, Sink* sink, ReallocFn realloc_fn, void* context);
 
 // ------------------------------------------------------------------ status
 
@@ -273,7 +273,7 @@ excuse
 }
 
 <*
- The excuse for a non-zero fxjs_status.
+ The excuse for a non-zero fx_json_status.
 *>
 fn fault status_fault(CInt status)
 {
@@ -292,7 +292,7 @@ macro void? check(CInt status) @local
 	if (status != 0) return status_fault(status)~;
 }
 
-fn uint abi_version() => fxjs_abi_version();
+fn uint abi_version() => fx_json_abi_version();
 
 fn void* heap_realloc(void* context, void* ptr, usz old_size, usz new_size) @local
 {
@@ -308,7 +308,7 @@ fn void* heap_realloc(void* context, void* ptr, usz old_size, usz new_size) @loc
 
 fn String Diagnostics.message(&self) => (String)self.message_buf[:self.message_len];
 fn String Diagnostics.source_line(&self) => (String)self.snippet_buf[:self.snippet_len];
-fn void Diagnostics.set_file(&self, String name) => fxjs_diagnostics_set_file(self, name.ptr, name.len);
+fn void Diagnostics.set_file(&self, String name) => fx_json_diagnostics_set_file(self, name.ptr, name.len);
 
 <*
  The diagnostics as a person reads them, into `out`:
@@ -318,7 +318,7 @@ fn void Diagnostics.set_file(&self, String name) => fxjs_diagnostics_set_file(se
 *>
 fn String Diagnostics.format(&self, char[MAX_DIAGNOSTICS_TEXT]* out)
 {
-	usz n = fxjs_diagnostics_format(self, out);
+	usz n = fx_json_diagnostics_format(self, out);
 	return (String)(*out)[:n];
 }
 
@@ -336,10 +336,10 @@ struct Reader
 fn void Reader.init(&self, char[] input, char syntax = SYNTAX_JSON, char format = FORMAT_AUTO, ushort max_depth = 512, Diagnostics* diagnostics = null)
 {
 	ReaderOptions o = { syntax, format, max_depth, diagnostics };
-	fxjs_reader_init(&self.c, input.ptr, input.len, &o, &heap_realloc, null);
+	fx_json_reader_init(&self.c, input.ptr, input.len, &o, &heap_realloc, null);
 }
 
-fn void Reader.free(&self) => fxjs_reader_free(&self.c);
+fn void Reader.free(&self) => fx_json_reader_free(&self.c);
 
 <*
  The next token; its kind is END after the last.
@@ -347,7 +347,7 @@ fn void Reader.free(&self) => fxjs_reader_free(&self.c);
 fn Token? Reader.next(&self)
 {
 	Token t;
-	check(fxjs_reader_next(&self.c, &t))!;
+	check(fx_json_reader_next(&self.c, &t))!;
 	return t;
 }
 
@@ -357,14 +357,14 @@ fn Token? Reader.next(&self)
 fn char? Reader.peek(&self)
 {
 	char kind;
-	check(fxjs_reader_peek(&self.c, &kind))!;
+	check(fx_json_reader_peek(&self.c, &kind))!;
 	return kind;
 }
 
 <*
  Pass over the next value, however deep.
 *>
-fn void? Reader.skip(&self) => check(fxjs_reader_skip(&self.c));
+fn void? Reader.skip(&self) => check(fx_json_reader_skip(&self.c));
 
 fn usz Reader.depth(&self) => self.c.depth;
 fn usz Reader.token_start(&self) => self.c.token_start;
@@ -378,13 +378,13 @@ fn bool valid(char[] input, char syntax = SYNTAX_JSON, char format = FORMAT_AUTO
 {
 	CborFrame* frames = libc::malloc(MAX_DEPTH_LIMIT * CborFrame::size);
 	defer libc::free(frames);
-	return fxjs_valid(input.ptr, input.len, syntax, format, max_depth, frames);
+	return fx_json_valid(input.ptr, input.len, syntax, format, max_depth, frames);
 }
 
 // ---------------------------------------------------------------- numbers
 
-fn bool is_integer(String text) => fxjs_number_is_integer(text.ptr, text.len);
-fn bool is_json(String text) => fxjs_number_is_json(text.ptr, text.len);
+fn bool is_integer(String text) => fx_json_number_is_integer(text.ptr, text.len);
+fn bool is_json(String text) => fx_json_number_is_json(text.ptr, text.len);
 
 <*
  A number's text, in any JSON or JSON5 spelling, as the nearest double.
@@ -392,14 +392,14 @@ fn bool is_json(String text) => fxjs_number_is_json(text.ptr, text.len);
 fn double? to_f64(String text)
 {
 	double v;
-	if (!fxjs_number_to_f64(text.ptr, text.len, &v)) return NOT_A_NUMBER~;
+	if (!fx_json_number_to_f64(text.ptr, text.len, &v)) return NOT_A_NUMBER~;
 	return v;
 }
 
 fn float? to_f32(String text)
 {
 	float v;
-	if (!fxjs_number_to_f32(text.ptr, text.len, &v)) return NOT_A_NUMBER~;
+	if (!fx_json_number_to_f32(text.ptr, text.len, &v)) return NOT_A_NUMBER~;
 	return v;
 }
 
@@ -409,22 +409,22 @@ fn float? to_f32(String text)
 fn long? to_i64(String text)
 {
 	long v;
-	if (!fxjs_number_to_i64(text.ptr, text.len, &v)) return NOT_A_NUMBER~;
+	if (!fx_json_number_to_i64(text.ptr, text.len, &v)) return NOT_A_NUMBER~;
 	return v;
 }
 
 fn ulong? to_u64(String text)
 {
 	ulong v;
-	if (!fxjs_number_to_u64(text.ptr, text.len, &v)) return NOT_A_NUMBER~;
+	if (!fx_json_number_to_u64(text.ptr, text.len, &v)) return NOT_A_NUMBER~;
 	return v;
 }
 
 <*
  The shortest text that reads back as `value`, laid out as JavaScript does.
 *>
-fn String format_f64(double value, char[MAX_FLOAT_LEN]* out) => (String)(*out)[:fxjs_format_f64(value, out)];
-fn String format_f32(float value, char[MAX_FLOAT_LEN]* out) => (String)(*out)[:fxjs_format_f32(value, out)];
+fn String format_f64(double value, char[MAX_FLOAT_LEN]* out) => (String)(*out)[:fx_json_format_f64(value, out)];
+fn String format_f32(float value, char[MAX_FLOAT_LEN]* out) => (String)(*out)[:fx_json_format_f32(value, out)];
 
 // ----------------------------------------------------------------- writer
 
@@ -441,41 +441,41 @@ struct Writer
 fn void Writer.init(&self, char format = FORMAT_JSON, char indent = 0, bool use_tabs = false, bool escape_unicode = false, char non_finite = NON_FINITE_NULL, ushort line_width = 80)
 {
 	WriterOptions o = { format, indent, use_tabs ? 1 : 0, escape_unicode ? 1 : 0, non_finite, line_width };
-	fxjs_buffer_init(&self.buffer, &heap_realloc, null);
-	fxjs_writer_init(&self.c, &self.buffer.sink, &o);
+	fx_json_buffer_init(&self.buffer, &heap_realloc, null);
+	fx_json_writer_init(&self.c, &self.buffer.sink, &o);
 }
 
-fn void Writer.free(&self) => fxjs_buffer_free(&self.buffer);
+fn void Writer.free(&self) => fx_json_buffer_free(&self.buffer);
 
 fn char[] Writer.written(&self) => self.buffer.sink.buffer[:self.buffer.sink.end];
 
-fn void? Writer.begin_object(&self) => check(fxjs_write_begin_object(&self.c));
-fn void? Writer.end_object(&self) => check(fxjs_write_end_object(&self.c));
-fn void? Writer.begin_array(&self) => check(fxjs_write_begin_array(&self.c));
-fn void? Writer.end_array(&self) => check(fxjs_write_end_array(&self.c));
-fn void? Writer.key(&self, String name) => check(fxjs_write_key(&self.c, name.ptr, name.len));
-fn void? Writer.write_null(&self) => check(fxjs_write_null(&self.c));
-fn void? Writer.write_bool(&self, bool value) => check(fxjs_write_bool(&self.c, value));
-fn void? Writer.write_string(&self, String text) => check(fxjs_write_string(&self.c, text.ptr, text.len));
-fn void? Writer.begin_string(&self) => check(fxjs_write_begin_string(&self.c));
-fn void? Writer.write_string_part(&self, char[] part) => check(fxjs_write_string_part(&self.c, part.ptr, part.len));
-fn void? Writer.end_string(&self) => check(fxjs_write_end_string(&self.c));
-fn void? Writer.write_i64(&self, long value) => check(fxjs_write_i64(&self.c, value));
-fn void? Writer.write_u64(&self, ulong value) => check(fxjs_write_u64(&self.c, value));
-fn void? Writer.write_f64(&self, double value) => check(fxjs_write_f64(&self.c, value));
-fn void? Writer.write_f32(&self, float value) => check(fxjs_write_f32(&self.c, value));
-fn void? Writer.write_f16(&self, ushort bits) => check(fxjs_write_f16(&self.c, bits));
+fn void? Writer.begin_object(&self) => check(fx_json_write_begin_object(&self.c));
+fn void? Writer.end_object(&self) => check(fx_json_write_end_object(&self.c));
+fn void? Writer.begin_array(&self) => check(fx_json_write_begin_array(&self.c));
+fn void? Writer.end_array(&self) => check(fx_json_write_end_array(&self.c));
+fn void? Writer.key(&self, String name) => check(fx_json_write_key(&self.c, name.ptr, name.len));
+fn void? Writer.write_null(&self) => check(fx_json_write_null(&self.c));
+fn void? Writer.write_bool(&self, bool value) => check(fx_json_write_bool(&self.c, value));
+fn void? Writer.write_string(&self, String text) => check(fx_json_write_string(&self.c, text.ptr, text.len));
+fn void? Writer.begin_string(&self) => check(fx_json_write_begin_string(&self.c));
+fn void? Writer.write_string_part(&self, char[] part) => check(fx_json_write_string_part(&self.c, part.ptr, part.len));
+fn void? Writer.end_string(&self) => check(fx_json_write_end_string(&self.c));
+fn void? Writer.write_i64(&self, long value) => check(fx_json_write_i64(&self.c, value));
+fn void? Writer.write_u64(&self, ulong value) => check(fx_json_write_u64(&self.c, value));
+fn void? Writer.write_f64(&self, double value) => check(fx_json_write_f64(&self.c, value));
+fn void? Writer.write_f32(&self, float value) => check(fx_json_write_f32(&self.c, value));
+fn void? Writer.write_f16(&self, ushort bits) => check(fx_json_write_f16(&self.c, bits));
 
 fn void? Writer.write_i128(&self, int128 value)
 {
 	uint128 magnitude = value < 0 ? (uint128)0 - (uint128)value : (uint128)value;
-	return check(fxjs_write_int128(&self.c, value < 0, (ulong)magnitude, (ulong)(magnitude >> 64)));
+	return check(fx_json_write_int128(&self.c, value < 0, (ulong)magnitude, (ulong)(magnitude >> 64)));
 }
 
 <*
  A number's text from a reader: as written if that is JSON, converted if not.
 *>
-fn void? Writer.write_number(&self, String text) => check(fxjs_write_number(&self.c, text.ptr, text.len));
+fn void? Writer.write_number(&self, String text) => check(fx_json_write_number(&self.c, text.ptr, text.len));
 
 <*
  Lay `input` out again without a tree - compact, indented, as CBOR - into
@@ -486,11 +486,11 @@ fn char[]? reformat(char[] input, char syntax = SYNTAX_JSON, char from = FORMAT_
 	ReaderOptions read = { syntax, from, 512, diagnostics };
 	WriterOptions write = { to, indent, 0, 0, NON_FINITE_NULL, 80 };
 	Buffer b;
-	fxjs_buffer_init(&b, &heap_realloc, null);
-	CInt status = fxjs_reformat(input.ptr, input.len, &read, &write, &b.sink, &heap_realloc, null);
+	fx_json_buffer_init(&b, &heap_realloc, null);
+	CInt status = fx_json_reformat(input.ptr, input.len, &read, &write, &b.sink, &heap_realloc, null);
 	if (status != 0)
 	{
-		fxjs_buffer_free(&b);
+		fx_json_buffer_free(&b);
 		return status_fault(status)~;
 	}
 	return b.sink.buffer[:b.sink.end];

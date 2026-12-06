@@ -63,7 +63,7 @@ pub const max_depth_limit = 1024;
 
 /// What reading CBOR keeps for its open maps and arrays, at the deepest
 /// nesting there can be: room enough for a fixed buffer to read with.
-pub const CborFrames = [max_depth_limit]c.fxjs_cbor_frame;
+pub const CborFrames = [max_depth_limit]c.fx_json_cbor_frame;
 
 pub const Token = union(enum) {
     object_begin,
@@ -96,7 +96,7 @@ input: []const u8 = "",
 token_start: usize = 0,
 /// Set when walking a `Value`; text and CBOR are read by the C core.
 tree: ?Tree = null,
-core: c.fxjs_reader = undefined,
+core: c.fx_json_reader = undefined,
 
 /// Read `input`. `gpa` holds strings whose escapes had to be decoded - and
 /// for CBOR, what each open map and array has left in it - and nothing else.
@@ -107,13 +107,13 @@ pub fn init(gpa: Allocator, input: []const u8, options: Options) Reader {
         .max_depth = @min(options.max_depth, max_depth_limit),
         .input = input,
     };
-    const o: c.fxjs_reader_options = .{
+    const o: c.fx_json_reader_options = .{
         .syntax = @intFromEnum(options.syntax),
-        .format = if (options.format) |f| @intFromEnum(f) else c.FXJS_FORMAT_AUTO,
+        .format = if (options.format) |f| @intFromEnum(f) else c.FX_JSON_FORMAT_AUTO,
         .max_depth = options.max_depth,
         .diagnostics = if (options.diagnostics) |d| d.raw() else null,
     };
-    c.fxjs_reader_init(&r.core, input.ptr, input.len, &o, reallocBytes, null);
+    c.fx_json_reader_init(&r.core, input.ptr, input.len, &o, reallocBytes, null);
     return r;
 }
 
@@ -129,7 +129,7 @@ pub fn initValue(gpa: Allocator, value: Value, options: Options) Reader {
 }
 
 pub fn deinit(r: *Reader) void {
-    if (r.tree) |*t| t.stack.deinit(r.gpa) else c.fxjs_reader_free(r.sync());
+    if (r.tree) |*t| t.stack.deinit(r.gpa) else c.fx_json_reader_free(r.sync());
     r.* = undefined;
 }
 
@@ -137,18 +137,18 @@ pub fn deinit(r: *Reader) void {
 /// not white space is an error, not ignored.
 pub fn next(r: *Reader) Error!?Token {
     if (r.tree != null) return r.treeAdvance();
-    var t: c.fxjs_token = undefined;
-    try r.done(c.fxjs_reader_next(r.sync(), &t));
+    var t: c.fx_json_token = undefined;
+    try r.done(c.fx_json_reader_next(r.sync(), &t));
     return switch (t.kind) {
-        c.FXJS_OBJECT_BEGIN => .object_begin,
-        c.FXJS_OBJECT_END => .object_end,
-        c.FXJS_ARRAY_BEGIN => .array_begin,
-        c.FXJS_ARRAY_END => .array_end,
-        c.FXJS_KEY => .{ .key = t.text[0..t.length] },
-        c.FXJS_STRING => .{ .string = t.text[0..t.length] },
-        c.FXJS_NUMBER => .{ .number = .{ .text = t.text[0..t.length] } },
-        c.FXJS_BOOL => .{ .bool = t.boolean },
-        c.FXJS_NULL => .null,
+        c.FX_JSON_OBJECT_BEGIN => .object_begin,
+        c.FX_JSON_OBJECT_END => .object_end,
+        c.FX_JSON_ARRAY_BEGIN => .array_begin,
+        c.FX_JSON_ARRAY_END => .array_end,
+        c.FX_JSON_KEY => .{ .key = t.text[0..t.length] },
+        c.FX_JSON_STRING => .{ .string = t.text[0..t.length] },
+        c.FX_JSON_NUMBER => .{ .number = .{ .text = t.text[0..t.length] } },
+        c.FX_JSON_BOOL => .{ .bool = t.boolean },
+        c.FX_JSON_NULL => .null,
         else => null,
     };
 }
@@ -159,13 +159,13 @@ pub fn next(r: *Reader) Error!?Token {
 pub inline fn peek(r: *Reader) Error!?Kind {
     if (r.tree != null) return r.treePeek();
     var kind: u8 = undefined;
-    try r.done(c.fxjs_reader_peek(r.sync(), &kind));
-    return if (kind == c.FXJS_END) null else @enumFromInt(kind);
+    try r.done(c.fx_json_reader_peek(r.sync(), &kind));
+    return if (kind == c.FX_JSON_END) null else @enumFromInt(kind);
 }
 
 /// Pass over the next value, however deep, without decoding its strings.
 pub fn skipValue(r: *Reader) Error!void {
-    if (r.tree == null) return r.done(c.fxjs_reader_skip(r.sync()));
+    if (r.tree == null) return r.done(c.fx_json_reader_skip(r.sync()));
     const first = try r.treeAdvance() orelse return;
     switch (first) {
         .object_begin, .array_begin => {
@@ -180,7 +180,7 @@ pub fn skipValue(r: *Reader) Error!void {
 /// and for CBOR, which has no lines: there `token_start` is the byte.
 pub fn location(r: *const Reader) Location {
     var at: Location = .{ .line = 0, .column = 0 };
-    if (r.tree == null) c.fxjs_reader_location(&r.core, &at.line, &at.column);
+    if (r.tree == null) c.fx_json_reader_location(&r.core, &at.line, &at.column);
     return at;
 }
 
@@ -193,25 +193,25 @@ pub fn report(r: *Reader, comptime fmt: []const u8, args: anytype) void {
 /// Describe a problem at `offset` in the text.
 pub fn reportAt(r: *Reader, offset: usize, comptime fmt: []const u8, args: anytype) void {
     const d = r.diagnostics orelse return;
-    if (r.tree == null) c.fxjs_reader_place(&r.core, d.raw(), offset) else d.setNoPlace();
+    if (r.tree == null) c.fx_json_reader_place(&r.core, d.raw(), offset) else d.setNoPlace();
     d.setMessage(fmt, args);
     d.path_len = 0;
 }
 
 /// The C reader, told where its allocator is now: a `Reader` is a value
 /// and moves.
-inline fn sync(r: *Reader) *c.fxjs_reader {
+inline fn sync(r: *Reader) *c.fx_json_reader {
     r.core.context = @ptrCast(&r.gpa);
     return &r.core;
 }
 
-inline fn done(r: *Reader, status: c.fxjs_status) Error!void {
+inline fn done(r: *Reader, status: c.fx_json_status) Error!void {
     r.depth = r.core.depth;
     r.token_start = r.core.token_start;
     return switch (status) {
-        c.FXJS_OK => {},
-        c.FXJS_TOO_DEEP => error.TooDeep,
-        c.FXJS_OUT_OF_MEMORY => error.OutOfMemory,
+        c.FX_JSON_OK => {},
+        c.FX_JSON_TOO_DEEP => error.TooDeep,
+        c.FX_JSON_OUT_OF_MEMORY => error.OutOfMemory,
         else => error.SyntaxError,
     };
 }

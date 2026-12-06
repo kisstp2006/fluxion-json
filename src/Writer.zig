@@ -83,12 +83,12 @@ target: union(enum) { out: *std.Io.Writer, tree: *Builder },
 depth: u16 = 0,
 /// Text and CBOR are written by the C core into `sink`, which is `out`'s
 /// buffer.
-core: c.fxjs_writer = undefined,
-sink: c.fxjs_sink = undefined,
+core: c.fx_json_writer = undefined,
+sink: c.fx_json_sink = undefined,
 
 pub fn init(out: *std.Io.Writer, options: Options) Writer {
     var w: Writer = .{ .options = options, .target = .{ .out = out } };
-    c.fxjs_writer_init(&w.core, &w.sink, &.{
+    c.fx_json_writer_init(&w.core, &w.sink, &.{
         .format = @intFromEnum(options.format),
         .indent = options.indent,
         .use_tabs = @intFromBool(options.use_tabs),
@@ -110,7 +110,7 @@ pub fn beginObject(w: *Writer) Error!void {
 
 pub fn endObject(w: *Writer) Error!void {
     assert(w.target == .tree or (w.inObject() and w.core.awaiting_value == 0));
-    return w.close(c.fxjs_write_end_object);
+    return w.close(c.fx_json_write_end_object);
 }
 
 pub fn beginArray(w: *Writer) Error!void {
@@ -119,7 +119,7 @@ pub fn beginArray(w: *Writer) Error!void {
 
 pub fn endArray(w: *Writer) Error!void {
     assert(w.target == .tree or (w.core.depth > 0 and !w.inObject()));
-    return w.close(c.fxjs_write_end_array);
+    return w.close(c.fx_json_write_end_array);
 }
 
 /// The name of the next object member. Its value comes next.
@@ -127,7 +127,7 @@ pub fn key(w: *Writer, name: []const u8) Error!void {
     assert(w.target == .tree or (w.inObject() and w.core.awaiting_value == 0));
     switch (w.target) {
         .tree => |b| try b.key(name),
-        .out => try w.call(c.fxjs_write_key, .{ name.ptr, name.len }),
+        .out => try w.call(c.fx_json_write_key, .{ name.ptr, name.len }),
     }
 }
 
@@ -147,7 +147,7 @@ pub fn writeNull(w: *Writer) Error!void {
     w.expectValue();
     switch (w.target) {
         .tree => |b| try b.add(.null),
-        .out => try w.call(c.fxjs_write_null, .{}),
+        .out => try w.call(c.fx_json_write_null, .{}),
     }
 }
 
@@ -155,7 +155,7 @@ pub fn writeBool(w: *Writer, b: bool) Error!void {
     w.expectValue();
     switch (w.target) {
         .tree => |builder| try builder.add(.{ .bool = b }),
-        .out => try w.call(c.fxjs_write_bool, .{b}),
+        .out => try w.call(c.fx_json_write_bool, .{b}),
     }
 }
 
@@ -163,7 +163,7 @@ pub fn writeString(w: *Writer, s: []const u8) Error!void {
     w.expectValue();
     switch (w.target) {
         .tree => |b| try b.string(s),
-        .out => try w.call(c.fxjs_write_string, .{ s.ptr, s.len }),
+        .out => try w.call(c.fx_json_write_string, .{ s.ptr, s.len }),
     }
 }
 
@@ -174,14 +174,14 @@ pub fn writeString(w: *Writer, s: []const u8) Error!void {
 /// the object or array it is in gets a line for each member or item.
 pub fn beginString(w: *Writer) Error!void {
     w.expectValue();
-    if (w.target == .out) try w.call(c.fxjs_write_begin_string, .{});
+    if (w.target == .out) try w.call(c.fx_json_write_begin_string, .{});
 }
 
 pub fn writeStringPart(w: *Writer, part: []const u8) Error!void {
     assert(w.target == .tree or w.core.in_string != 0);
     switch (w.target) {
         .tree => |b| try b.stringPart(part),
-        .out => try w.call(c.fxjs_write_string_part, .{ part.ptr, part.len }),
+        .out => try w.call(c.fx_json_write_string_part, .{ part.ptr, part.len }),
     }
 }
 
@@ -189,7 +189,7 @@ pub fn endString(w: *Writer) Error!void {
     assert(w.target == .tree or w.core.in_string != 0);
     switch (w.target) {
         .tree => |b| try b.endString(),
-        .out => try w.call(c.fxjs_write_end_string, .{}),
+        .out => try w.call(c.fx_json_write_end_string, .{}),
     }
 }
 
@@ -201,14 +201,14 @@ pub fn writeInt(w: *Writer, value: anytype) Error!void {
     if (w.target == .tree) return w.target.tree.add(if (std.math.cast(i64, value)) |i| .{ .int = i } else .{ .float = @floatFromInt(value) });
     if (T == comptime_int) return w.writeInt(@as(std.math.IntFittingRange(value, value), value));
     if (@typeInfo(T).int.bits <= 64) {
-        return if (@typeInfo(T).int.signedness == .signed) w.call(c.fxjs_write_i64, .{value}) else w.call(c.fxjs_write_u64, .{value});
+        return if (@typeInfo(T).int.signedness == .signed) w.call(c.fx_json_write_i64, .{value}) else w.call(c.fx_json_write_u64, .{value});
     }
     if (std.math.cast(u128, @abs(value))) |magnitude|
-        return w.call(c.fxjs_write_int128, .{ value < 0, @as(u64, @truncate(magnitude)), @as(u64, @intCast(magnitude >> 64)) });
+        return w.call(c.fx_json_write_int128, .{ value < 0, @as(u64, @truncate(magnitude)), @as(u64, @intCast(magnitude >> 64)) });
     if (w.options.format == .cbor) return w.writeFloat(@as(f64, @floatFromInt(value)));
     var buf: [number.maxIntLen(T)]u8 = undefined;
     const digits = number.formatInt(&buf, value);
-    return w.call(c.fxjs_write_raw_number, .{ digits.ptr, digits.len });
+    return w.call(c.fx_json_write_raw_number, .{ digits.ptr, digits.len });
 }
 
 /// A float of any width, in the fewest digits that read back as it - or in
@@ -218,22 +218,22 @@ pub fn writeFloat(w: *Writer, value: anytype) Error!void {
     const T = @TypeOf(value);
     if (w.target == .tree) return w.target.tree.add(.{ .float = faithful(value) });
     switch (T) {
-        f64, comptime_float => return w.call(c.fxjs_write_f64, .{value}),
-        f32 => return w.call(c.fxjs_write_f32, .{value}),
-        f16 => return w.call(c.fxjs_write_f16, .{@as(u16, @bitCast(value))}),
+        f64, comptime_float => return w.call(c.fx_json_write_f64, .{value}),
+        f32 => return w.call(c.fx_json_write_f32, .{value}),
+        f16 => return w.call(c.fx_json_write_f16, .{@as(u16, @bitCast(value))}),
         else => {},
     }
     // Wider than a double: finite, it is written in its own digits, or in
     // CBOR as the double nearest it even when that is an infinity.
-    if (!std.math.isFinite(value)) return w.call(c.fxjs_write_f64, .{@as(f64, @floatCast(value))});
+    if (!std.math.isFinite(value)) return w.call(c.fx_json_write_f64, .{@as(f64, @floatCast(value))});
     if (w.options.format == .cbor) {
-        w.core.options.non_finite = c.FXJS_NON_FINITE_LITERAL;
+        w.core.options.non_finite = c.FX_JSON_NON_FINITE_LITERAL;
         defer w.core.options.non_finite = @intFromEnum(w.options.non_finite);
-        return w.call(c.fxjs_write_f64, .{@as(f64, @floatCast(value))});
+        return w.call(c.fx_json_write_f64, .{@as(f64, @floatCast(value))});
     }
     var buf: [number.max_float_len]u8 = undefined;
     const text = number.formatFloat(&buf, value);
-    return w.call(c.fxjs_write_raw_number, .{ text.ptr, text.len });
+    return w.call(c.fx_json_write_raw_number, .{ text.ptr, text.len });
 }
 
 /// A number from a `Reader`, as it was written if that is valid JSON, and
@@ -241,7 +241,7 @@ pub fn writeFloat(w: *Writer, value: anytype) Error!void {
 pub fn writeNumber(w: *Writer, n: Number) Error!void {
     w.expectValue();
     if (w.target == .tree) return w.target.tree.add(value_mod.numberValue(n));
-    if (w.options.format == .json and number.isJson(n.text)) return w.call(c.fxjs_write_raw_number, .{ n.text.ptr, n.text.len });
+    if (w.options.format == .json and number.isJson(n.text)) return w.call(c.fx_json_write_raw_number, .{ n.text.ptr, n.text.len });
     if (n.isInteger()) {
         if (n.asInt(i128)) |i| return w.writeInt(i);
     }
@@ -266,7 +266,7 @@ fn open(w: *Writer, comptime is_object: bool) Error!void {
             try b.begin(is_object, 0);
             w.depth += 1;
         },
-        .out => try w.call(if (is_object) c.fxjs_write_begin_object else c.fxjs_write_begin_array, .{}),
+        .out => try w.call(if (is_object) c.fx_json_write_begin_object else c.fx_json_write_begin_array, .{}),
     }
 }
 
@@ -305,16 +305,16 @@ fn call(w: *Writer, comptime f: anytype, args: anytype) Error!void {
     const status = @call(.auto, f, .{&w.core} ++ args);
     out.end = w.sink.end;
     return switch (status) {
-        c.FXJS_OK => {},
-        c.FXJS_WRITE_FAILED => error.WriteFailed,
-        c.FXJS_TOO_DEEP => error.TooDeep,
-        c.FXJS_NON_FINITE_NUMBER => error.NonFiniteNumber,
+        c.FX_JSON_OK => {},
+        c.FX_JSON_WRITE_FAILED => error.WriteFailed,
+        c.FX_JSON_TOO_DEEP => error.TooDeep,
+        c.FX_JSON_NON_FINITE_NUMBER => error.NonFiniteNumber,
         else => error.OutOfMemory,
     };
 }
 
 /// More than the buffer has room for: through `out` itself, which drains.
-pub fn drain(sink: [*c]c.fxjs_sink, bytes: [*c]const u8, len: usize) callconv(.c) c_int {
+pub fn drain(sink: [*c]c.fx_json_sink, bytes: [*c]const u8, len: usize) callconv(.c) c_int {
     const s = &sink[0];
     const out: *std.Io.Writer = @ptrCast(@alignCast(s.context));
     out.end = s.end;

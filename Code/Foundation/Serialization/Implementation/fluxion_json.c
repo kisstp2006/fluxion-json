@@ -7,7 +7,7 @@
 #include <string.h>
 
 #define COLD __attribute__((cold, noinline))
-#define TRY(expr) do { int s_ = (expr); if (FX_UNLIKELY(s_ != FXJS_OK)) return s_; } while (0)
+#define TRY(expr) do { int s_ = (expr); if (FX_UNLIKELY(s_ != FX_JSON_OK)) return s_; } while (0)
 
 #include "pow5_tables.inc"
 
@@ -96,7 +96,7 @@ static size_t utf8_encode(uint32_t cp, uint8_t *out) {
 }
 
 #if defined(__clang__) && defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
-#define FXJS_VECTORS 1
+#define FX_JSON_VECTORS 1
 typedef uint8_t v16 __attribute__((vector_size(16)));
 typedef bool b16 __attribute__((ext_vector_type(16)));
 /* The index of the first byte of a 16-byte mask that is set, or 16: one
@@ -116,7 +116,7 @@ static size_t first_set(v16 mask) {
 /* The first index from `i` of a byte a string cannot pass over without a
    look: `quote`, a backslash, a control character or a byte past ASCII. */
 static FX_NOINLINE size_t plain_run(const uint8_t *s, size_t i, size_t n, uint8_t quote) {
-#ifdef FXJS_VECTORS
+#ifdef FX_JSON_VECTORS
     while (i + 16 <= n) {
         v16 c;
         memcpy(&c, s + i, 16);
@@ -136,7 +136,7 @@ static FX_NOINLINE size_t plain_run(const uint8_t *s, size_t i, size_t n, uint8_
 
 /* The first index from `i` of a byte past ASCII. */
 static FX_NOINLINE size_t ascii_run(const uint8_t *s, size_t i, size_t n) {
-#ifdef FXJS_VECTORS
+#ifdef FX_JSON_VECTORS
     while (i + 16 <= n) {
         v16 c;
         memcpy(&c, s + i, 16);
@@ -243,26 +243,26 @@ static uint16_t clip(char *buf, size_t cap, const char *text, size_t n, bool ove
     return (uint16_t)(keep + 3);
 }
 
-void fxjs_diagnostics_set_message(fxjs_diagnostics *d, const char *text, size_t length) {
+void fx_json_diagnostics_set_message(fx_json_diagnostics *d, const char *text, size_t length) {
     d->message_len = clip(d->message_buf, sizeof d->message_buf, text, length, false);
 }
 
-void fxjs_diagnostics_set_path(fxjs_diagnostics *d, const char *text, size_t length) {
+void fx_json_diagnostics_set_path(fx_json_diagnostics *d, const char *text, size_t length) {
     d->path_len = clip(d->path_buf, sizeof d->path_buf, text, length, false);
 }
 
-void fxjs_diagnostics_set_file(fxjs_diagnostics *d, const char *text, size_t length) {
+void fx_json_diagnostics_set_file(fx_json_diagnostics *d, const char *text, size_t length) {
     d->file_len = clip(d->file_buf, sizeof d->file_buf, text, length, false);
 }
 
-static void message(fxjs_diagnostics *d, const char *fmt, va_list ap) {
+static void message(fx_json_diagnostics *d, const char *fmt, va_list ap) {
     text_out o = {d->message_buf, 0, sizeof d->message_buf, false};
     out_vformat(&o, fmt, ap);
     d->message_len = clip(d->message_buf, sizeof d->message_buf, d->message_buf, o.len, o.overflow);
     d->path_len = 0;
 }
 
-void fxjs_locate(const uint8_t *source, size_t length, size_t offset, uint32_t *line, uint32_t *column) {
+void fx_json_locate(const uint8_t *source, size_t length, size_t offset, uint32_t *line, uint32_t *column) {
     size_t at = offset < length ? offset : length;
     uint32_t lines = 1, chars = 0;
     for (size_t i = 0; i < at; i++) {
@@ -273,7 +273,7 @@ void fxjs_locate(const uint8_t *source, size_t length, size_t offset, uint32_t *
     *column = chars + 1;
 }
 
-void fxjs_diagnostics_place(fxjs_diagnostics *d, const uint8_t *source, size_t length, size_t offset) {
+void fx_json_diagnostics_place(fx_json_diagnostics *d, const uint8_t *source, size_t length, size_t offset) {
     size_t at = offset < length ? offset : length;
     size_t line_start = at;
     while (line_start > 0 && source[line_start - 1] != '\n') line_start--;
@@ -281,7 +281,7 @@ void fxjs_diagnostics_place(fxjs_diagnostics *d, const uint8_t *source, size_t l
     while (line_end < length && source[line_end] != '\n') line_end++;
     if (line_end > line_start && source[line_end - 1] == '\r') line_end--;
 
-    fxjs_locate(source, length, at, &d->line, &d->column);
+    fx_json_locate(source, length, at, &d->line, &d->column);
     d->offset = at;
     d->binary = false;
 
@@ -304,7 +304,7 @@ void fxjs_diagnostics_place(fxjs_diagnostics *d, const uint8_t *source, size_t l
     d->caret = (uint16_t)(lead + upto - from);
 }
 
-void fxjs_diagnostics_place_nowhere(fxjs_diagnostics *d) {
+void fx_json_diagnostics_place_nowhere(fx_json_diagnostics *d) {
     d->line = 0;
     d->column = 0;
     d->offset = 0;
@@ -313,14 +313,14 @@ void fxjs_diagnostics_place_nowhere(fxjs_diagnostics *d) {
     d->caret = 0;
 }
 
-void fxjs_diagnostics_place_byte(fxjs_diagnostics *d, size_t offset) {
-    fxjs_diagnostics_place_nowhere(d);
+void fx_json_diagnostics_place_byte(fx_json_diagnostics *d, size_t offset) {
+    fx_json_diagnostics_place_nowhere(d);
     d->offset = offset;
     d->binary = true;
 }
 
-size_t fxjs_diagnostics_format(const fxjs_diagnostics *d, char *out) {
-    text_out o = {out, 0, FXJS_MAX_DIAGNOSTICS_TEXT, false};
+size_t fx_json_diagnostics_format(const fx_json_diagnostics *d, char *out) {
+    text_out o = {out, 0, FX_JSON_MAX_DIAGNOSTICS_TEXT, false};
     if (d->binary) {
         if (d->file_len > 0) { out_bytes(&o, d->file_buf, d->file_len); out_str(&o, ": "); }
         out_str(&o, "byte "); out_u64(&o, d->offset); out_str(&o, ": ");
@@ -362,7 +362,7 @@ static bool hex_body(const uint8_t *s, size_t n) {
     return n > 2 && s[0] == '0' && (s[1] == 'x' || s[1] == 'X');
 }
 
-bool fxjs_number_is_integer(const uint8_t *text, size_t length) {
+bool fx_json_number_is_integer(const uint8_t *text, size_t length) {
     unsigned_body(&text, &length);
     if (hex_body(text, length)) return true;
     if (length == 0) return false;
@@ -370,7 +370,7 @@ bool fxjs_number_is_integer(const uint8_t *text, size_t length) {
     return true;
 }
 
-bool fxjs_number_is_json(const uint8_t *s, size_t n) {
+bool fx_json_number_is_json(const uint8_t *s, size_t n) {
     size_t i = n > 0 && s[0] == '-';
     if (i >= n) return false;
     if (s[i] == '0') i++;
@@ -830,14 +830,14 @@ static bool number_bits(const float_format *f, const uint8_t *s, size_t n, uint6
     return true;
 }
 
-bool fxjs_number_to_f64(const uint8_t *text, size_t length, double *value) {
+bool fx_json_number_to_f64(const uint8_t *text, size_t length, double *value) {
     uint64_t bits;
     if (!number_bits(&f64_format, text, length, &bits)) return false;
     *value = double_of_bits(bits);
     return true;
 }
 
-bool fxjs_number_to_f32(const uint8_t *text, size_t length, float *value) {
+bool fx_json_number_to_f32(const uint8_t *text, size_t length, float *value) {
     uint64_t bits;
     if (!number_bits(&f32_format, text, length, &bits)) return false;
     *value = float_of_bits((uint32_t)bits);
@@ -849,10 +849,10 @@ static bool whole_double(double f) {
     return f - f == 0 && __builtin_floor(f) == f;
 }
 
-bool fxjs_number_to_i64(const uint8_t *text, size_t length, int64_t *value) {
+bool fx_json_number_to_i64(const uint8_t *text, size_t length, int64_t *value) {
     bool negative;
     u128 m;
-    if (fxjs_number_is_integer(text, length)) {
+    if (fx_json_number_is_integer(text, length)) {
         if (!parse_magnitude(text, length, &negative, &m) || m.hi) return false;
         if (negative) {
             if (m.lo > 0x8000000000000000u) return false;
@@ -864,23 +864,23 @@ bool fxjs_number_to_i64(const uint8_t *text, size_t length, int64_t *value) {
         return true;
     }
     double f;
-    if (!fxjs_number_to_f64(text, length, &f) || !whole_double(f)) return false;
+    if (!fx_json_number_to_f64(text, length, &f) || !whole_double(f)) return false;
     if (f < -9223372036854775808.0 || f >= 9223372036854775808.0) return false;
     *value = (int64_t)f;
     return true;
 }
 
-bool fxjs_number_to_u64(const uint8_t *text, size_t length, uint64_t *value) {
+bool fx_json_number_to_u64(const uint8_t *text, size_t length, uint64_t *value) {
     bool negative;
     u128 m;
-    if (fxjs_number_is_integer(text, length)) {
+    if (fx_json_number_is_integer(text, length)) {
         if (!parse_magnitude(text, length, &negative, &m) || m.hi) return false;
         if (negative && m.lo != 0) return false;
         *value = m.lo;
         return true;
     }
     double f;
-    if (!fxjs_number_to_f64(text, length, &f) || !whole_double(f)) return false;
+    if (!fx_json_number_to_f64(text, length, &f) || !whole_double(f)) return false;
     if (f < 0 || f >= 18446744073709551616.0) return false;
     *value = (uint64_t)f;
     return true;
@@ -1031,7 +1031,7 @@ static size_t layout_float(bool negative, uint64_t value, int32_t exponent, char
     return n;
 }
 
-size_t fxjs_format_float_bits(uint64_t bits, uint32_t mantissa_bits, uint32_t exponent_bits, char *out) {
+size_t fx_json_format_float_bits(uint64_t bits, uint32_t mantissa_bits, uint32_t exponent_bits, char *out) {
     uint64_t digits;
     int32_t exponent;
     shortest(bits, mantissa_bits, exponent_bits, &digits, &exponent);
@@ -1040,8 +1040,8 @@ size_t fxjs_format_float_bits(uint64_t bits, uint32_t mantissa_bits, uint32_t ex
     return layout_float(negative, digits == 0 ? 0 : digits, exponent, out);
 }
 
-size_t fxjs_format_f64(double value, char *out) { return fxjs_format_float_bits(bits_of_double(value), 52, 11, out); }
-size_t fxjs_format_f32(float value, char *out) { return fxjs_format_float_bits(bits_of_float(value), 23, 8, out); }
+size_t fx_json_format_f64(double value, char *out) { return fx_json_format_float_bits(bits_of_double(value), 52, 11, out); }
+size_t fx_json_format_f32(float value, char *out) { return fx_json_format_float_bits(bits_of_float(value), 23, 8, out); }
 
 static bool is_finite_double(double v) { return v - v == 0; }
 
@@ -1053,7 +1053,7 @@ static size_t float_text(double v, char *out) {
         memcpy(out, "-Infinity", 9);
         return 9;
     }
-    return fxjs_format_f64(v, out);
+    return fx_json_format_f64(v, out);
 }
 
 /* A half's value as a double. */
@@ -1112,7 +1112,7 @@ static double head_float(const head *h) {
 
 enum { ST_START, ST_VALUE, ST_ITEM, ST_ITEM_OR_END, ST_KEY, ST_KEY_OR_END, ST_COLON, ST_COMMA_OR_END, ST_DONE };
 
-static void *grow(fxjs_reader *r, void *ptr, size_t *capacity, size_t needed, size_t item) {
+static void *grow(fx_json_reader *r, void *ptr, size_t *capacity, size_t needed, size_t item) {
     if (needed <= *capacity) return ptr;
     size_t cap = *capacity ? *capacity : 64 / item + 1;
     while (cap < needed) cap += cap / 2 + 8;
@@ -1122,39 +1122,39 @@ static void *grow(fxjs_reader *r, void *ptr, size_t *capacity, size_t needed, si
     return p;
 }
 
-static int scratch_append(fxjs_reader *r, const uint8_t *bytes, size_t n) {
+static int scratch_append(fx_json_reader *r, const uint8_t *bytes, size_t n) {
     if (r->scratch_length + n > r->scratch_capacity) {
         void *p = grow(r, r->scratch, &r->scratch_capacity, r->scratch_length + n, 1);
-        if (!p) return FXJS_OUT_OF_MEMORY;
+        if (!p) return FX_JSON_OUT_OF_MEMORY;
         r->scratch = p;
     }
     if (n) memcpy(r->scratch + r->scratch_length, bytes, n);
     r->scratch_length += n;
-    return FXJS_OK;
+    return FX_JSON_OK;
 }
 
-void fxjs_reader_init(fxjs_reader *r, const uint8_t *input, size_t length, const fxjs_reader_options *o,
-                      fxjs_realloc_fn realloc_fn, void *context) {
-    memset(r, 0, offsetof(fxjs_reader, objects));
+void fx_json_reader_init(fx_json_reader *r, const uint8_t *input, size_t length, const fx_json_reader_options *o,
+                      fx_json_realloc_fn realloc_fn, void *context) {
+    memset(r, 0, offsetof(fx_json_reader, objects));
     r->input = input;
     r->length = length;
     r->diagnostics = o->diagnostics;
     r->realloc_fn = realloc_fn;
     r->context = context;
     r->depth = 0;
-    r->max_depth = o->max_depth < FXJS_MAX_DEPTH_LIMIT ? o->max_depth : FXJS_MAX_DEPTH_LIMIT;
+    r->max_depth = o->max_depth < FX_JSON_MAX_DEPTH_LIMIT ? o->max_depth : FX_JSON_MAX_DEPTH_LIMIT;
     r->state = ST_START;
     r->cbor_done = 0;
     r->peeked = 0;
     r->syntax = o->syntax;
-    bool cbor = o->format == FXJS_FORMAT_CBOR ||
-                (o->format == FXJS_FORMAT_AUTO && length >= 3 && input[0] == 0xD9 && input[1] == 0xD9 && input[2] == 0xF7);
+    bool cbor = o->format == FX_JSON_FORMAT_CBOR ||
+                (o->format == FX_JSON_FORMAT_AUTO && length >= 3 && input[0] == 0xD9 && input[1] == 0xD9 && input[2] == 0xF7);
     r->binary = cbor;
-    if (cbor) r->syntax = FXJS_SYNTAX_JSON;
+    if (cbor) r->syntax = FX_JSON_SYNTAX_JSON;
     else if (length >= 3 && input[0] == 0xEF && input[1] == 0xBB && input[2] == 0xBF) r->pos = 3;
 }
 
-void fxjs_reader_free(fxjs_reader *r) {
+void fx_json_reader_free(fx_json_reader *r) {
     if (r->scratch) r->realloc_fn(r->context, r->scratch, r->scratch_capacity, 0);
     if (r->frames) r->realloc_fn(r->context, r->frames, r->frame_capacity * sizeof *r->frames, 0);
     if (r->base64) r->realloc_fn(r->context, r->base64, r->base64_capacity, 0);
@@ -1163,32 +1163,32 @@ void fxjs_reader_free(fxjs_reader *r) {
     r->base64 = NULL;
 }
 
-void fxjs_reader_place(const fxjs_reader *r, fxjs_diagnostics *d, size_t offset) {
-    if (r->binary) fxjs_diagnostics_place_byte(d, offset);
-    else fxjs_diagnostics_place(d, r->input, r->length, offset);
+void fx_json_reader_place(const fx_json_reader *r, fx_json_diagnostics *d, size_t offset) {
+    if (r->binary) fx_json_diagnostics_place_byte(d, offset);
+    else fx_json_diagnostics_place(d, r->input, r->length, offset);
 }
 
-void fxjs_reader_location(const fxjs_reader *r, uint32_t *line, uint32_t *column) {
+void fx_json_reader_location(const fx_json_reader *r, uint32_t *line, uint32_t *column) {
     if (r->binary) { *line = 0; *column = 0; return; }
-    fxjs_locate(r->input, r->length, r->token_start, line, column);
+    fx_json_locate(r->input, r->length, r->token_start, line, column);
 }
 
-static COLD int fail(fxjs_reader *r, size_t at, const char *fmt, ...) {
-    fxjs_diagnostics *d = r->diagnostics;
+static COLD int fail(fx_json_reader *r, size_t at, const char *fmt, ...) {
+    fx_json_diagnostics *d = r->diagnostics;
     if (d) {
-        fxjs_reader_place(r, d, at);
+        fx_json_reader_place(r, d, at);
         va_list ap;
         va_start(ap, fmt);
         message(d, fmt, ap);
         va_end(ap);
     }
-    return FXJS_SYNTAX_ERROR;
+    return FX_JSON_SYNTAX_ERROR;
 }
 
-static COLD int too_deep(fxjs_reader *r) {
-    fxjs_diagnostics *d = r->diagnostics;
+static COLD int too_deep(fx_json_reader *r) {
+    fx_json_diagnostics *d = r->diagnostics;
     if (d) {
-        fxjs_reader_place(r, d, r->binary ? r->token_start : r->pos);
+        fx_json_reader_place(r, d, r->binary ? r->token_start : r->pos);
         text_out o = {d->message_buf, 0, sizeof d->message_buf, false};
         out_str(&o, "nested deeper than ");
         out_u64(&o, r->max_depth);
@@ -1196,11 +1196,11 @@ static COLD int too_deep(fxjs_reader *r) {
         d->message_len = (uint16_t)o.len;
         d->path_len = 0;
     }
-    return FXJS_TOO_DEEP;
+    return FX_JSON_TOO_DEEP;
 }
 
 /* What is at `at`, for a message: 'x', a line break, the end of the text. */
-static const char *found(const fxjs_reader *r, size_t at, char *buf) {
+static const char *found(const fx_json_reader *r, size_t at, char *buf) {
     text_out o = {buf, 0, 24, false};
     if (at >= r->length) return "the end of the text";
     uint8_t c = r->input[at];
@@ -1218,18 +1218,18 @@ static const char *found(const fxjs_reader *r, size_t at, char *buf) {
     return buf;
 }
 
-static bool in_object(const fxjs_reader *r) {
+static bool in_object(const fx_json_reader *r) {
     if (r->depth == 0) return false;
     unsigned level = r->depth - 1u;
     return (r->objects[level / 64] >> (level % 64)) & 1;
 }
 
-static void after_value(fxjs_reader *r) { r->state = r->depth == 0 ? ST_DONE : ST_COMMA_OR_END; }
+static void after_value(fx_json_reader *r) { r->state = r->depth == 0 ? ST_DONE : ST_COMMA_OR_END; }
 
 /* Where the innermost object or array still open at the end begins: the
    last opening at the depth the text ends at (as deep as the limit). Strings
    and comments are passed over; both passes see the same brackets. */
-static size_t innermost_opening(const fxjs_reader *r) {
+static size_t innermost_opening(const fx_json_reader *r) {
     size_t target = 0, found = 0;
     for (int pass = 0; pass < 2; pass++) {
         size_t depth = 0;
@@ -1254,12 +1254,12 @@ static size_t innermost_opening(const fxjs_reader *r) {
             }
         }
         if (depth == 0) return 0;
-        target = (depth < FXJS_MAX_DEPTH_LIMIT ? depth : FXJS_MAX_DEPTH_LIMIT) - 1;
+        target = (depth < FX_JSON_MAX_DEPTH_LIMIT ? depth : FX_JSON_MAX_DEPTH_LIMIT) - 1;
     }
     return found;
 }
 
-static COLD int fail_end(fxjs_reader *r) {
+static COLD int fail_end(fx_json_reader *r) {
     size_t end = r->length;
     switch (r->state) {
     case ST_START: return fail(r, end, "there is no JSON value here: the text is empty");
@@ -1267,20 +1267,20 @@ static COLD int fail_end(fxjs_reader *r) {
     case ST_COLON: return fail(r, end, "the text ends after a key, where ':' and a value should follow");
     default: {
         uint32_t line, column;
-        fxjs_locate(r->input, r->length, innermost_opening(r), &line, &column);
+        fx_json_locate(r->input, r->length, innermost_opening(r), &line, &column);
         return fail(r, end, "the text ends before the %s opened at line %u, column %u is closed",
                     in_object(r) ? "object" : "array", (uint64_t)line, (uint64_t)column);
     }
     }
 }
 
-static size_t word_end(const fxjs_reader *r, size_t start) {
+static size_t word_end(const fx_json_reader *r, size_t start) {
     size_t end = start;
     while (end < r->length && is_word_part(r->input[end])) end++;
     return end;
 }
 
-static size_t number_end(const fxjs_reader *r, size_t start) {
+static size_t number_end(const fx_json_reader *r, size_t start) {
     size_t end = start + 1;
     while (end < r->length) {
         uint8_t c = r->input[end];
@@ -1308,10 +1308,10 @@ static bool equal_ignore_case(const uint8_t *a, size_t n, const char *b) {
 
 static bool equal(const uint8_t *a, size_t n, const char *b) { return cstr_length(b) == n && memcmp(a, b, n) == 0; }
 
-static COLD int explain_number(fxjs_reader *r, size_t start) {
+static COLD int explain_number(fx_json_reader *r, size_t start) {
     const uint8_t *in = r->input;
     size_t n = r->length;
-    bool json5 = r->syntax == FXJS_SYNTAX_JSON5;
+    bool json5 = r->syntax == FX_JSON_SYNTAX_JSON5;
     if (!json5 && in[start] == '+') return fail(r, start, "JSON numbers cannot start with '+' (JSON5 ones can)");
     if (!json5 && in[start] == '.') return fail(r, start, "a JSON number needs a digit before the '.': write 0.5, not .5");
     size_t i = start + (in[start] == '-' || in[start] == '+');
@@ -1344,7 +1344,7 @@ static COLD int explain_number(fxjs_reader *r, size_t start) {
     return fail(r, start, "'%S' is not a number", in + start, ne - start);
 }
 
-static COLD int explain_word(fxjs_reader *r, size_t start) {
+static COLD int explain_word(fx_json_reader *r, size_t start) {
     const uint8_t *w = r->input + start;
     size_t n = word_end(r, start) - start;
     if (equal(w, n, "Infinity") || equal(w, n, "NaN")) return fail(r, start, "%S is not a JSON number (JSON5 allows it)", w, n);
@@ -1358,7 +1358,7 @@ static COLD int explain_word(fxjs_reader *r, size_t start) {
 }
 
 /* What is wrong at r->pos, where the text cannot go on as it does. */
-static COLD int explain(fxjs_reader *r) {
+static COLD int explain(fx_json_reader *r) {
     size_t at = r->pos;
     char buf[32];
     if (at >= r->length) return fail_end(r);
@@ -1390,34 +1390,34 @@ static COLD int explain(fxjs_reader *r) {
     }
 }
 
-static COLD int explain_close(fxjs_reader *r) {
+static COLD int explain_close(fx_json_reader *r) {
     if (in_object(r)) return fail(r, r->pos, "expected '}' to close the object, found ']'");
     return fail(r, r->pos, "expected ']' to close the array, found '}'");
 }
 
-static COLD int explain_utf8(fxjs_reader *r, size_t at) {
+static COLD int explain_utf8(fx_json_reader *r, size_t at) {
     uint8_t first = r->input[at];
     if (first >= 0xC2 && first <= 0xF4) return fail(r, at, "this is not UTF-8 text: byte 0x%2X starts a broken character", (unsigned)first);
     return fail(r, at, "this is not UTF-8 text: byte 0x%2X cannot be here", (unsigned)first);
 }
 
-static COLD int unclosed_string(fxjs_reader *r, size_t opening) {
+static COLD int unclosed_string(fx_json_reader *r, size_t opening) {
     return fail(r, opening, "this string is never closed: its closing %c is missing", r->input[opening]);
 }
 
-static COLD int control_in_string(fxjs_reader *r, size_t at) {
+static COLD int control_in_string(fx_json_reader *r, size_t at) {
     uint8_t c = r->input[at];
     if (c == '\n' || c == '\r') return fail(r, at, "a string cannot hold a line break as it is: write \\n");
     if (c == '\t') return fail(r, at, "a string cannot hold a tab as it is: write \\t");
     return fail(r, at, "a string cannot hold control character U+%4X as it is: write \\u%4x", (unsigned)c, (unsigned)c);
 }
 
-static int char_length(fxjs_reader *r, size_t at, size_t *len) {
+static int char_length(fx_json_reader *r, size_t at, size_t *len) {
     *len = utf8_length(r->input + at, r->length - at);
-    return *len ? FXJS_OK : explain_utf8(r, at);
+    return *len ? FX_JSON_OK : explain_utf8(r, at);
 }
 
-static int hex_digits(fxjs_reader *r, size_t escape_at, size_t at, int count, uint32_t *cp) {
+static int hex_digits(fx_json_reader *r, size_t escape_at, size_t at, int count, uint32_t *cp) {
     if (at + (size_t)count > r->length) return fail(r, escape_at, "expected %u hex digits in this escape", (uint64_t)count);
     uint32_t v = 0;
     for (int i = 0; i < count; i++) {
@@ -1426,11 +1426,11 @@ static int hex_digits(fxjs_reader *r, size_t escape_at, size_t at, int count, ui
         v = v * 16 + (uint32_t)hex_value(c);
     }
     *cp = v;
-    return FXJS_OK;
+    return FX_JSON_OK;
 }
 
 /* Decode the escape at `at` (a backslash); where the string continues. */
-static int escape(fxjs_reader *r, size_t at, bool skip, size_t *next) {
+static int escape(fx_json_reader *r, size_t at, bool skip, size_t *next) {
     const uint8_t *in = r->input;
     size_t n = r->length;
     if (at + 1 >= n) return unclosed_string(r, at);
@@ -1460,7 +1460,7 @@ static int escape(fxjs_reader *r, size_t at, bool skip, size_t *next) {
         break;
     }
     default:
-        if (r->syntax != FXJS_SYNTAX_JSON5) {
+        if (r->syntax != FX_JSON_SYNTAX_JSON5) {
             char fb[32];
             if (c == '\'') return fail(r, at, "JSON strings do not escape ': write it as it is");
             if (c >= 0x20 && c < 0x7F) return fail(r, at, "'\\%c' is not a JSON escape", c);
@@ -1498,13 +1498,13 @@ static int escape(fxjs_reader *r, size_t at, bool skip, size_t *next) {
     }
     if (!skip) TRY(scratch_append(r, bytes, len));
     *next = after;
-    return FXJS_OK;
+    return FX_JSON_OK;
 }
 
-static int escaped_string(fxjs_reader *r, uint8_t quote, bool skip, size_t i, const uint8_t **text, size_t *length);
+static int escaped_string(fx_json_reader *r, uint8_t quote, bool skip, size_t i, const uint8_t **text, size_t *length);
 
 /* A quoted string; points into the input when it has no escapes. */
-static int string(fxjs_reader *r, uint8_t quote, bool skip, const uint8_t **text, size_t *length) {
+static int string(fx_json_reader *r, uint8_t quote, bool skip, const uint8_t **text, size_t *length) {
     const uint8_t *in = r->input;
     size_t n = r->length, opening = r->pos, start = opening + 1, i = start, len;
     for (;;) {
@@ -1515,7 +1515,7 @@ static int string(fxjs_reader *r, uint8_t quote, bool skip, const uint8_t **text
             r->pos = i + 1;
             *text = in + start;
             *length = i - start;
-            return FXJS_OK;
+            return FX_JSON_OK;
         }
         if (c == '\\') return escaped_string(r, quote, skip, i, text, length);
         if (c < 0x20) return control_in_string(r, i);
@@ -1525,7 +1525,7 @@ static int string(fxjs_reader *r, uint8_t quote, bool skip, const uint8_t **text
 }
 
 /* The rest of a string from its first escape at `i`, decoded into scratch. */
-static FX_NOINLINE int escaped_string(fxjs_reader *r, uint8_t quote, bool skip, size_t i, const uint8_t **text, size_t *length) {
+static FX_NOINLINE int escaped_string(fx_json_reader *r, uint8_t quote, bool skip, size_t i, const uint8_t **text, size_t *length) {
     const uint8_t *in = r->input;
     size_t n = r->length, opening = r->pos, run = opening + 1, len;
     if (!skip) r->scratch_length = 0;
@@ -1539,7 +1539,7 @@ static FX_NOINLINE int escaped_string(fxjs_reader *r, uint8_t quote, bool skip, 
                 r->pos = i + 1;
                 *text = skip ? in : r->scratch;
                 *length = skip ? 0 : r->scratch_length;
-                return FXJS_OK;
+                return FX_JSON_OK;
             }
             TRY(escape(r, i, skip, &i));
             run = i;
@@ -1563,7 +1563,7 @@ static FX_NOINLINE size_t json5_space_length(const uint8_t *s, size_t n) {
 }
 
 /* A JSON5 key without quotes. */
-static FX_NOINLINE int identifier(fxjs_reader *r, bool skip, const uint8_t **text, size_t *length) {
+static FX_NOINLINE int identifier(fx_json_reader *r, bool skip, const uint8_t **text, size_t *length) {
     const uint8_t *in = r->input;
     size_t n = r->length, start = r->pos, i = start;
     bool escaped = false;
@@ -1597,38 +1597,38 @@ static FX_NOINLINE int identifier(fxjs_reader *r, bool skip, const uint8_t **tex
     r->pos = i;
     if (!escaped) { *text = in + start; *length = i - start; }
     else { *text = skip ? in : r->scratch; *length = skip ? 0 : r->scratch_length; }
-    return FXJS_OK;
+    return FX_JSON_OK;
 }
 
-static int comment(fxjs_reader *r, size_t at, size_t *next) {
+static int comment(fx_json_reader *r, size_t at, size_t *next) {
     const uint8_t *in = r->input;
     size_t n = r->length;
     if (at + 1 < n && in[at + 1] == '/') {
         size_t j = at + 2;
         while (j < n && in[j] != '\n') j++;
         *next = j;
-        return FXJS_OK;
+        return FX_JSON_OK;
     }
     if (at + 1 < n && in[at + 1] == '*') {
         for (size_t j = at + 2; j + 1 < n; j++)
-            if (in[j] == '*' && in[j + 1] == '/') { *next = j + 2; return FXJS_OK; }
+            if (in[j] == '*' && in[j + 1] == '/') { *next = j + 2; return FX_JSON_OK; }
         return fail(r, at, "this comment is never closed: its */ is missing");
     }
     return fail(r, at, "a comment starts with // or /*");
 }
 
-static int skip_space_and_comments(fxjs_reader *r) {
+static int skip_space_and_comments(fx_json_reader *r) {
     const uint8_t *in = r->input;
     size_t n = r->length, i = r->pos;
     while (i < n) {
         uint8_t c = in[i];
         if (c == ' ' || c == '\t' || c == '\n' || c == '\r') { i++; continue; }
         if (c == '/') {
-            if (r->syntax == FXJS_SYNTAX_JSON) return fail(r, i, "JSON does not allow comments (.jsonc and .json5 do)");
+            if (r->syntax == FX_JSON_SYNTAX_JSON) return fail(r, i, "JSON does not allow comments (.jsonc and .json5 do)");
             TRY(comment(r, i, &i));
             continue;
         }
-        if (r->syntax != FXJS_SYNTAX_JSON5) break;
+        if (r->syntax != FX_JSON_SYNTAX_JSON5) break;
         if (c == 0x0B || c == 0x0C) { i++; continue; }
         if (c == 0xC2 || c == 0xE1 || c == 0xE2 || c == 0xE3 || c == 0xEF) {
             size_t len = json5_space_length(in + i, n - i);
@@ -1639,19 +1639,19 @@ static int skip_space_and_comments(fxjs_reader *r) {
         break;
     }
     r->pos = i;
-    return FXJS_OK;
+    return FX_JSON_OK;
 }
 
-static inline int skip_space(fxjs_reader *r) {
+static inline int skip_space(fx_json_reader *r) {
     if (FX_LIKELY(r->pos < r->length)) {
         uint8_t c = r->input[r->pos];
-        if (c > ' ' && c != '/' && c < 0x80) return FXJS_OK;
+        if (c > ' ' && c != '/' && c < 0x80) return FX_JSON_OK;
     }
     return skip_space_and_comments(r);
 }
 
 /* Pass over white space and the ':' or ',' before the next token. */
-static FX_ALWAYS_INLINE int settle(fxjs_reader *r) {
+static FX_ALWAYS_INLINE int settle(fx_json_reader *r) {
     TRY(skip_space(r));
     for (;;) {
         if (r->state == ST_COLON) {
@@ -1661,33 +1661,33 @@ static FX_ALWAYS_INLINE int settle(fxjs_reader *r) {
             r->state = ST_VALUE;
         } else if (r->state == ST_COMMA_OR_END) {
             if (r->pos >= r->length) return explain(r);
-            if (r->input[r->pos] != ',') return FXJS_OK;
+            if (r->input[r->pos] != ',') return FX_JSON_OK;
             r->pos++;
             TRY(skip_space(r));
             r->state = in_object(r) ? ST_KEY : ST_ITEM;
-        } else return FXJS_OK;
+        } else return FX_JSON_OK;
     }
 }
 
-static int open(fxjs_reader *r, bool is_object) {
+static int open(fx_json_reader *r, bool is_object) {
     if (r->depth >= r->max_depth) return too_deep(r);
     uint64_t bit = (uint64_t)1 << (r->depth % 64);
     if (is_object) r->objects[r->depth / 64] |= bit;
     else r->objects[r->depth / 64] &= ~bit;
     r->depth++;
     r->pos++;
-    return FXJS_OK;
+    return FX_JSON_OK;
 }
 
-static int close_(fxjs_reader *r, fxjs_token *t) {
+static int close_(fx_json_reader *r, fx_json_token *t) {
     bool is_object = in_object(r);
     if (is_object != (r->input[r->pos] == '}')) return explain_close(r);
     r->token_start = r->pos;
     r->pos++;
     r->depth--;
     after_value(r);
-    t->kind = is_object ? FXJS_OBJECT_END : FXJS_ARRAY_END;
-    return FXJS_OK;
+    t->kind = is_object ? FX_JSON_OBJECT_END : FX_JSON_ARRAY_END;
+    return FX_JSON_OK;
 }
 
 static size_t exponent_end(const uint8_t *in, size_t n, size_t i) {
@@ -1744,19 +1744,19 @@ static size_t scan_number5(const uint8_t *in, size_t n, size_t start) {
     return i;
 }
 
-static int number_token(fxjs_reader *r, fxjs_token *t) {
+static int number_token(fx_json_reader *r, fx_json_token *t) {
     size_t start = r->pos;
-    size_t end = r->syntax == FXJS_SYNTAX_JSON5 ? scan_number5(r->input, r->length, start) : scan_number(r->input, r->length, start);
+    size_t end = r->syntax == FX_JSON_SYNTAX_JSON5 ? scan_number5(r->input, r->length, start) : scan_number(r->input, r->length, start);
     if (!end) return explain(r);
     r->pos = end;
     after_value(r);
-    t->kind = FXJS_NUMBER;
+    t->kind = FX_JSON_NUMBER;
     t->text = r->input + start;
     t->length = end - start;
-    return FXJS_OK;
+    return FX_JSON_OK;
 }
 
-static int literal(fxjs_reader *r, const char *name, size_t len, fxjs_token *t, uint8_t kind, bool value) {
+static int literal(fx_json_reader *r, const char *name, size_t len, fx_json_token *t, uint8_t kind, bool value) {
     const uint8_t *in = r->input;
     size_t end = r->pos + len;
     if (end > r->length || memcmp(in + r->pos, name, len) != 0 || (end < r->length && is_word_part(in[end]))) return explain(r);
@@ -1764,27 +1764,27 @@ static int literal(fxjs_reader *r, const char *name, size_t len, fxjs_token *t, 
     after_value(r);
     t->kind = kind;
     t->boolean = value;
-    return FXJS_OK;
+    return FX_JSON_OK;
 }
 
-static int text_key(fxjs_reader *r, bool skip, fxjs_token *t) {
+static int text_key(fx_json_reader *r, bool skip, fx_json_token *t) {
     if (r->pos >= r->length) return explain(r);
     uint8_t c = r->input[r->pos];
     r->token_start = r->pos;
     if (c == '"') TRY(string(r, '"', skip, &t->text, &t->length));
     else if (c == '}') {
-        if (r->state == ST_KEY_OR_END || r->syntax != FXJS_SYNTAX_JSON) return close_(r, t);
+        if (r->state == ST_KEY_OR_END || r->syntax != FX_JSON_SYNTAX_JSON) return close_(r, t);
         return explain(r);
-    } else if (r->syntax != FXJS_SYNTAX_JSON5) return explain(r);
+    } else if (r->syntax != FX_JSON_SYNTAX_JSON5) return explain(r);
     else if (c == '\'') TRY(string(r, '\'', skip, &t->text, &t->length));
     else if (is_word_start(c) || c == '\\' || c >= 0x80) TRY(identifier(r, skip, &t->text, &t->length));
     else return explain(r);
     r->state = ST_COLON;
-    t->kind = FXJS_KEY;
-    return FXJS_OK;
+    t->kind = FX_JSON_KEY;
+    return FX_JSON_OK;
 }
 
-static int text_value(fxjs_reader *r, bool skip, fxjs_token *t) {
+static int text_value(fx_json_reader *r, bool skip, fx_json_token *t) {
     if (r->pos >= r->length) return explain(r);
     uint8_t c = r->input[r->pos];
     r->token_start = r->pos;
@@ -1792,33 +1792,33 @@ static int text_value(fxjs_reader *r, bool skip, fxjs_token *t) {
     case '{':
         TRY(open(r, true));
         r->state = ST_KEY_OR_END;
-        t->kind = FXJS_OBJECT_BEGIN;
-        return FXJS_OK;
+        t->kind = FX_JSON_OBJECT_BEGIN;
+        return FX_JSON_OK;
     case '[':
         TRY(open(r, false));
         r->state = ST_ITEM_OR_END;
-        t->kind = FXJS_ARRAY_BEGIN;
-        return FXJS_OK;
+        t->kind = FX_JSON_ARRAY_BEGIN;
+        return FX_JSON_OK;
     case '"':
         TRY(string(r, '"', skip, &t->text, &t->length));
         after_value(r);
-        t->kind = FXJS_STRING;
-        return FXJS_OK;
+        t->kind = FX_JSON_STRING;
+        return FX_JSON_OK;
     case '-': case '0': case '1': case '2': case '3': case '4': case '5': case '6': case '7': case '8': case '9':
         return number_token(r, t);
-    case 't': return literal(r, "true", 4, t, FXJS_BOOL, true);
-    case 'f': return literal(r, "false", 5, t, FXJS_BOOL, false);
-    case 'n': return literal(r, "null", 4, t, FXJS_NULL, false);
+    case 't': return literal(r, "true", 4, t, FX_JSON_BOOL, true);
+    case 'f': return literal(r, "false", 5, t, FX_JSON_BOOL, false);
+    case 'n': return literal(r, "null", 4, t, FX_JSON_NULL, false);
     case ']':
-        if (r->state == ST_ITEM_OR_END || (r->state == ST_ITEM && r->syntax != FXJS_SYNTAX_JSON)) return close_(r, t);
+        if (r->state == ST_ITEM_OR_END || (r->state == ST_ITEM && r->syntax != FX_JSON_SYNTAX_JSON)) return close_(r, t);
         return explain(r);
     default:
-        if (r->syntax == FXJS_SYNTAX_JSON5) {
+        if (r->syntax == FX_JSON_SYNTAX_JSON5) {
             if (c == '\'') {
                 TRY(string(r, '\'', skip, &t->text, &t->length));
                 after_value(r);
-                t->kind = FXJS_STRING;
-                return FXJS_OK;
+                t->kind = FX_JSON_STRING;
+                return FX_JSON_OK;
             }
             if (c == '+' || c == '.' || c == 'I' || c == 'N') return number_token(r, t);
         }
@@ -1826,11 +1826,11 @@ static int text_value(fxjs_reader *r, bool skip, fxjs_token *t) {
     }
 }
 
-static int text_next(fxjs_reader *r, bool skip, fxjs_token *t) {
+static int text_next(fx_json_reader *r, bool skip, fx_json_token *t) {
     TRY(settle(r));
     switch (r->state) {
     case ST_DONE:
-        if (r->pos >= r->length) { t->kind = FXJS_END; return FXJS_OK; }
+        if (r->pos >= r->length) { t->kind = FX_JSON_END; return FX_JSON_OK; }
         return explain(r);
     case ST_COMMA_OR_END: {
         uint8_t c = r->input[r->pos];
@@ -1845,36 +1845,36 @@ static int text_next(fxjs_reader *r, bool skip, fxjs_token *t) {
 
 /* --- CBOR ------------------------------------------------------------- */
 
-static COLD int cbor_ends(fxjs_reader *r) {
+static COLD int cbor_ends(fx_json_reader *r) {
     if (r->frame_count == 0) return fail(r, r->length, "the CBOR ends before its value is complete");
-    const fxjs_cbor_frame *top = &r->frames[r->frame_count - 1];
+    const fx_json_cbor_frame *top = &r->frames[r->frame_count - 1];
     return fail(r, r->length, "the CBOR ends before the %s opened at byte %u is closed", top->is_object ? "map" : "array",
                 (uint64_t)top->opened_at);
 }
 
-static int cbor_read_head(fxjs_reader *r, head *h) {
+static int cbor_read_head(fx_json_reader *r, head *h) {
     int e = read_head(r->input + r->pos, r->length - r->pos, h);
     if (e == 1) return cbor_ends(r);
     if (e == 2)
         return fail(r, r->pos, "byte 0x%2X starts no CBOR item: additional information %u is reserved",
                     (unsigned)r->input[r->pos], (uint64_t)(r->input[r->pos] & 0x1F));
     r->pos += h->size;
-    return FXJS_OK;
+    return FX_JSON_OK;
 }
 
 /* The next item's head, past any tags on it. */
-static int cbor_head(fxjs_reader *r, head *h) {
+static int cbor_head(fx_json_reader *r, head *h) {
     for (;;) {
         r->token_start = r->pos;
         TRY(cbor_read_head(r, h));
-        if (h->major != MAJOR_TAG) return FXJS_OK;
+        if (h->major != MAJOR_TAG) return FX_JSON_OK;
         if (h->info == INDEFINITE) return fail(r, r->token_start, "a tag cannot be of indefinite length");
         if (h->argument == 2 || h->argument == 3)
             return fail(r, r->token_start, "a big number (tag %u) has no JSON form here", h->argument);
     }
 }
 
-static int cbor_chunk(fxjs_reader *r, uint64_t length, bool text, const uint8_t **bytes) {
+static int cbor_chunk(fx_json_reader *r, uint64_t length, bool text, const uint8_t **bytes) {
     if (length > r->length - r->pos) return cbor_ends(r);
     size_t start = r->pos, n = (size_t)length;
     const uint8_t *b = r->input + start;
@@ -1890,10 +1890,10 @@ static int cbor_chunk(fxjs_reader *r, uint64_t length, bool text, const uint8_t 
         }
     }
     *bytes = b;
-    return FXJS_OK;
+    return FX_JSON_OK;
 }
 
-static int cbor_bytes(fxjs_reader *r, const head *h, uint8_t major, bool skip, const uint8_t **text, size_t *length) {
+static int cbor_bytes(fx_json_reader *r, const head *h, uint8_t major, bool skip, const uint8_t **text, size_t *length) {
     if (h->info != INDEFINITE) {
         *length = (size_t)h->argument;
         return cbor_chunk(r, h->argument, major == MAJOR_TEXT, text);
@@ -1907,7 +1907,7 @@ static int cbor_bytes(fxjs_reader *r, const head *h, uint8_t major, bool skip, c
             *text = skip ? r->input : r->scratch;
             *length = skip ? 0 : r->scratch_length;
             if (!*text) *text = r->input;
-            return FXJS_OK;
+            return FX_JSON_OK;
         }
         size_t part_at = r->pos;
         head part;
@@ -1920,18 +1920,18 @@ static int cbor_bytes(fxjs_reader *r, const head *h, uint8_t major, bool skip, c
     }
 }
 
-static void cbor_done(fxjs_reader *r) {
+static void cbor_done(fx_json_reader *r) {
     if (r->frame_count == 0) { r->cbor_done = 1; return; }
-    fxjs_cbor_frame *top = &r->frames[r->frame_count - 1];
+    fx_json_cbor_frame *top = &r->frames[r->frame_count - 1];
     if (top->is_object) top->want_key = 1;
     if (!top->indefinite) top->remaining--;
 }
 
-static void cbor_close(fxjs_reader *r, fxjs_token *t) {
+static void cbor_close(fx_json_reader *r, fx_json_token *t) {
     bool is_object = r->frames[--r->frame_count].is_object;
     r->depth--;
     cbor_done(r);
-    t->kind = is_object ? FXJS_OBJECT_END : FXJS_ARRAY_END;
+    t->kind = is_object ? FX_JSON_OBJECT_END : FX_JSON_ARRAY_END;
 }
 
 static const char *cbor_kind(const head *h) {
@@ -1951,12 +1951,12 @@ static const char *cbor_kind(const head *h) {
     }
 }
 
-static int base64url(fxjs_reader *r, const uint8_t *bytes, size_t n, fxjs_token *t) {
+static int base64url(fx_json_reader *r, const uint8_t *bytes, size_t n, fx_json_token *t) {
     static const char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
     size_t out_len = n / 3 * 4 + (n % 3 ? n % 3 + 1 : 0);
     if (out_len > r->base64_capacity) {
         void *p = grow(r, r->base64, &r->base64_capacity, out_len, 1);
-        if (!p) return FXJS_OUT_OF_MEMORY;
+        if (!p) return FX_JSON_OUT_OF_MEMORY;
         r->base64 = p;
     }
     uint8_t *o = r->base64;
@@ -1975,10 +1975,10 @@ static int base64url(fxjs_reader *r, const uint8_t *bytes, size_t n, fxjs_token 
     }
     t->text = o ? o : r->input;
     t->length = k;
-    return FXJS_OK;
+    return FX_JSON_OK;
 }
 
-static int cbor_value(fxjs_reader *r, bool skip, fxjs_token *t) {
+static int cbor_value(fx_json_reader *r, bool skip, fx_json_token *t) {
     head h;
     TRY(cbor_head(r, &h));
     switch (h.major) {
@@ -1992,10 +1992,10 @@ static int cbor_value(fxjs_reader *r, bool skip, fxjs_token *t) {
         else if (h.argument == UINT64_MAX) { memcpy(r->number, "-18446744073709551616", 21); n = 21; end = r->number + 21; }
         else { n = format_u64(h.argument + 1, end); end[-(ptrdiff_t)n - 1] = '-'; n++; }
         cbor_done(r);
-        t->kind = FXJS_NUMBER;
+        t->kind = FX_JSON_NUMBER;
         t->text = (const uint8_t *)end - n;
         t->length = n;
-        return FXJS_OK;
+        return FX_JSON_OK;
     }
     case MAJOR_BYTES: {
         const uint8_t *bytes;
@@ -2004,40 +2004,40 @@ static int cbor_value(fxjs_reader *r, bool skip, fxjs_token *t) {
         if (skip) { t->text = r->input; t->length = 0; }
         else TRY(base64url(r, bytes, n, t));
         cbor_done(r);
-        t->kind = FXJS_STRING;
-        return FXJS_OK;
+        t->kind = FX_JSON_STRING;
+        return FX_JSON_OK;
     }
     case MAJOR_TEXT:
         TRY(cbor_bytes(r, &h, MAJOR_TEXT, skip, &t->text, &t->length));
         cbor_done(r);
-        t->kind = FXJS_STRING;
-        return FXJS_OK;
+        t->kind = FX_JSON_STRING;
+        return FX_JSON_OK;
     case MAJOR_ARRAY:
     case MAJOR_MAP: {
         bool is_object = h.major == MAJOR_MAP;
         if (r->depth >= r->max_depth) return too_deep(r);
         if (r->frame_capacity == 0) {
             void *p = r->realloc_fn(r->context, NULL, 0, r->max_depth * sizeof *r->frames);
-            if (!p) return FXJS_OUT_OF_MEMORY;
+            if (!p) return FX_JSON_OUT_OF_MEMORY;
             r->frames = p;
             r->frame_capacity = r->max_depth;
         }
-        fxjs_cbor_frame *f = &r->frames[r->frame_count++];
+        fx_json_cbor_frame *f = &r->frames[r->frame_count++];
         f->remaining = h.argument;
         f->opened_at = r->token_start;
         f->is_object = is_object;
         f->indefinite = h.info == INDEFINITE;
         f->want_key = is_object;
         r->depth++;
-        t->kind = is_object ? FXJS_OBJECT_BEGIN : FXJS_ARRAY_BEGIN;
-        return FXJS_OK;
+        t->kind = is_object ? FX_JSON_OBJECT_BEGIN : FX_JSON_ARRAY_BEGIN;
+        return FX_JSON_OK;
     }
     default: /* simple values and floats */
         switch (h.info) {
-        case 20: case 21: t->kind = FXJS_BOOL; t->boolean = h.info == 21; break;
-        case 22: case 23: t->kind = FXJS_NULL; break;
+        case 20: case 21: t->kind = FX_JSON_BOOL; t->boolean = h.info == 21; break;
+        case 22: case 23: t->kind = FX_JSON_NULL; break;
         case 25: case 26: case 27:
-            t->kind = FXJS_NUMBER;
+            t->kind = FX_JSON_NUMBER;
             t->text = (const uint8_t *)r->number;
             t->length = float_text(head_float(&h), r->number);
             break;
@@ -2048,30 +2048,30 @@ static int cbor_value(fxjs_reader *r, bool skip, fxjs_token *t) {
         default: return fail(r, r->token_start, "simple value %u has no JSON form", h.argument);
         }
         cbor_done(r);
-        return FXJS_OK;
+        return FX_JSON_OK;
     }
 }
 
-static int cbor_next(fxjs_reader *r, bool skip, fxjs_token *t) {
+static int cbor_next(fx_json_reader *r, bool skip, fx_json_token *t) {
     if (r->cbor_done) {
         if (r->pos < r->length) return fail(r, r->pos, "unexpected byte 0x%2X after the end of the CBOR value", (unsigned)r->input[r->pos]);
-        t->kind = FXJS_END;
-        return FXJS_OK;
+        t->kind = FX_JSON_END;
+        return FX_JSON_OK;
     }
     if (r->frame_count > 0) {
-        fxjs_cbor_frame *top = &r->frames[r->frame_count - 1];
+        fx_json_cbor_frame *top = &r->frames[r->frame_count - 1];
         if (top->indefinite) {
             if (r->pos < r->length && r->input[r->pos] == BREAK_BYTE) {
                 if (top->is_object && !top->want_key) return fail(r, r->pos, "this map ends between a key and its value");
                 r->token_start = r->pos;
                 r->pos++;
                 cbor_close(r, t);
-                return FXJS_OK;
+                return FX_JSON_OK;
             }
         } else if (top->remaining == 0) {
             r->token_start = r->pos;
             cbor_close(r, t);
-            return FXJS_OK;
+            return FX_JSON_OK;
         }
         if (top->is_object && top->want_key) {
             head h;
@@ -2080,8 +2080,8 @@ static int cbor_next(fxjs_reader *r, bool skip, fxjs_token *t) {
                 return fail(r, r->token_start, "a key must be text for JSON, and this map has %s as one", cbor_kind(&h));
             TRY(cbor_bytes(r, &h, MAJOR_TEXT, skip, &t->text, &t->length));
             r->frames[r->frame_count - 1].want_key = 0;
-            t->kind = FXJS_KEY;
-            return FXJS_OK;
+            t->kind = FX_JSON_KEY;
+            return FX_JSON_OK;
         }
     }
     return cbor_value(r, skip, t);
@@ -2089,26 +2089,26 @@ static int cbor_next(fxjs_reader *r, bool skip, fxjs_token *t) {
 
 /* --- Both ------------------------------------------------------------- */
 
-static int advance(fxjs_reader *r, bool skip, fxjs_token *t) {
+static int advance(fx_json_reader *r, bool skip, fx_json_token *t) {
     if (r->peeked) {
         if (r->peeked == 1) *t = r->peeked_token;
-        else t->kind = FXJS_END;
+        else t->kind = FX_JSON_END;
         r->peeked = 0;
-        if (t->kind == FXJS_END) r->peeked = 2;
-        return FXJS_OK;
+        if (t->kind == FX_JSON_END) r->peeked = 2;
+        return FX_JSON_OK;
     }
     return r->binary ? cbor_next(r, skip, t) : text_next(r, skip, t);
 }
 
-fxjs_status fxjs_reader_next(fxjs_reader *r, fxjs_token *token) {
-    if (FX_LIKELY(!r->binary && !r->peeked)) return (fxjs_status)text_next(r, false, token);
-    return (fxjs_status)advance(r, false, token);
+fx_json_status fx_json_reader_next(fx_json_reader *r, fx_json_token *token) {
+    if (FX_LIKELY(!r->binary && !r->peeked)) return (fx_json_status)text_next(r, false, token);
+    return (fx_json_status)advance(r, false, token);
 }
 
-static int peek_text(fxjs_reader *r, uint8_t *kind) {
+static int peek_text(fx_json_reader *r, uint8_t *kind) {
     TRY(settle(r));
     if (r->state == ST_DONE) {
-        if (r->pos >= r->length) { *kind = FXJS_END; return FXJS_OK; }
+        if (r->pos >= r->length) { *kind = FX_JSON_END; return FX_JSON_OK; }
         return explain(r);
     }
     if (r->pos >= r->length) return explain(r);
@@ -2116,50 +2116,50 @@ static int peek_text(fxjs_reader *r, uint8_t *kind) {
     uint8_t c = r->input[r->pos];
     switch (r->state) {
     case ST_COMMA_OR_END:
-        if (c == '}') *kind = FXJS_OBJECT_END;
-        else if (c == ']') *kind = FXJS_ARRAY_END;
+        if (c == '}') *kind = FX_JSON_OBJECT_END;
+        else if (c == ']') *kind = FX_JSON_ARRAY_END;
         else return explain(r);
-        return FXJS_OK;
+        return FX_JSON_OK;
     case ST_KEY:
-    case ST_KEY_OR_END: *kind = c == '}' ? FXJS_OBJECT_END : FXJS_KEY; return FXJS_OK;
+    case ST_KEY_OR_END: *kind = c == '}' ? FX_JSON_OBJECT_END : FX_JSON_KEY; return FX_JSON_OK;
     default:
         switch (c) {
-        case '{': *kind = FXJS_OBJECT_BEGIN; break;
-        case '[': *kind = FXJS_ARRAY_BEGIN; break;
-        case ']': *kind = FXJS_ARRAY_END; break;
-        case '"': case '\'': *kind = FXJS_STRING; break;
-        case 't': case 'f': *kind = FXJS_BOOL; break;
-        case 'n': *kind = FXJS_NULL; break;
-        default: *kind = FXJS_NUMBER; break;
+        case '{': *kind = FX_JSON_OBJECT_BEGIN; break;
+        case '[': *kind = FX_JSON_ARRAY_BEGIN; break;
+        case ']': *kind = FX_JSON_ARRAY_END; break;
+        case '"': case '\'': *kind = FX_JSON_STRING; break;
+        case 't': case 'f': *kind = FX_JSON_BOOL; break;
+        case 'n': *kind = FX_JSON_NULL; break;
+        default: *kind = FX_JSON_NUMBER; break;
         }
-        return FXJS_OK;
+        return FX_JSON_OK;
     }
 }
 
-fxjs_status fxjs_reader_peek(fxjs_reader *r, uint8_t *kind) {
+fx_json_status fx_json_reader_peek(fx_json_reader *r, uint8_t *kind) {
     if (r->peeked) {
-        *kind = r->peeked == 1 ? r->peeked_token.kind : FXJS_END;
-        return FXJS_OK;
+        *kind = r->peeked == 1 ? r->peeked_token.kind : FX_JSON_END;
+        return FX_JSON_OK;
     }
-    if (!r->binary) return (fxjs_status)peek_text(r, kind);
-    fxjs_token t;
+    if (!r->binary) return (fx_json_status)peek_text(r, kind);
+    fx_json_token t;
     TRY(advance(r, false, &t));
-    r->peeked = t.kind == FXJS_END ? 2 : 1;
+    r->peeked = t.kind == FX_JSON_END ? 2 : 1;
     r->peeked_token = t;
     *kind = t.kind;
-    return FXJS_OK;
+    return FX_JSON_OK;
 }
 
-fxjs_status fxjs_reader_skip(fxjs_reader *r) {
-    fxjs_token t;
+fx_json_status fx_json_reader_skip(fx_json_reader *r) {
+    fx_json_token t;
     TRY(advance(r, true, &t));
-    if (t.kind != FXJS_OBJECT_BEGIN && t.kind != FXJS_ARRAY_BEGIN) return FXJS_OK;
+    if (t.kind != FX_JSON_OBJECT_BEGIN && t.kind != FX_JSON_ARRAY_BEGIN) return FX_JSON_OK;
     unsigned outside = r->depth - 1u;
     while (r->depth > outside) {
         TRY(advance(r, true, &t));
-        if (t.kind == FXJS_END) return (fxjs_status)fail_end(r);
+        if (t.kind == FX_JSON_END) return (fx_json_status)fail_end(r);
     }
-    return FXJS_OK;
+    return FX_JSON_OK;
 }
 
 static void *fixed_realloc(void *context, void *ptr, size_t old_size, size_t new_size) {
@@ -2169,39 +2169,39 @@ static void *fixed_realloc(void *context, void *ptr, size_t old_size, size_t new
     return fixed->bytes;
 }
 
-bool fxjs_valid(const uint8_t *input, size_t length, uint8_t syntax, uint8_t format, uint16_t max_depth,
-                fxjs_cbor_frame *frames) {
-    struct { uint8_t *bytes; size_t size; } fixed = {(uint8_t *)frames, frames ? FXJS_MAX_DEPTH_LIMIT * sizeof *frames : 0};
-    fxjs_reader_options o = {syntax, format, max_depth, NULL};
-    fxjs_reader r;
-    fxjs_reader_init(&r, input, length, &o, fixed_realloc, &fixed);
-    fxjs_token t;
-    return fxjs_reader_skip(&r) == FXJS_OK && fxjs_reader_next(&r, &t) == FXJS_OK && t.kind == FXJS_END;
+bool fx_json_valid(const uint8_t *input, size_t length, uint8_t syntax, uint8_t format, uint16_t max_depth,
+                fx_json_cbor_frame *frames) {
+    struct { uint8_t *bytes; size_t size; } fixed = {(uint8_t *)frames, frames ? FX_JSON_MAX_DEPTH_LIMIT * sizeof *frames : 0};
+    fx_json_reader_options o = {syntax, format, max_depth, NULL};
+    fx_json_reader r;
+    fx_json_reader_init(&r, input, length, &o, fixed_realloc, &fixed);
+    fx_json_token t;
+    return fx_json_reader_skip(&r) == FX_JSON_OK && fx_json_reader_next(&r, &t) == FX_JSON_OK && t.kind == FX_JSON_END;
 }
 
 /* ==========================================================================
    Writing
    ========================================================================== */
 
-static int put(fxjs_sink *s, const void *bytes, size_t n) {
+static int put(fx_json_sink *s, const void *bytes, size_t n) {
     if (FX_LIKELY(s->capacity - s->end >= n)) {
         if (n) memcpy(s->buffer + s->end, bytes, n);
         s->end += n;
-        return FXJS_OK;
+        return FX_JSON_OK;
     }
-    return s->write(s, bytes, n) ? FXJS_WRITE_FAILED : FXJS_OK;
+    return s->write(s, bytes, n) ? FX_JSON_WRITE_FAILED : FX_JSON_OK;
 }
 
-static int put_byte(fxjs_sink *s, uint8_t c) {
+static int put_byte(fx_json_sink *s, uint8_t c) {
     if (FX_LIKELY(s->end < s->capacity)) {
         s->buffer[s->end++] = c;
-        return FXJS_OK;
+        return FX_JSON_OK;
     }
-    return s->write(s, &c, 1) ? FXJS_WRITE_FAILED : FXJS_OK;
+    return s->write(s, &c, 1) ? FX_JSON_WRITE_FAILED : FX_JSON_OK;
 }
 
 /* A line break and `n` of `c`, a space or a tab: copied from a run of them. */
-static int put_line(fxjs_sink *s, uint8_t c, size_t n) {
+static int put_line(fx_json_sink *s, uint8_t c, size_t n) {
     static const char spaces[] = "\n                                                                ";
     static const char tabs[] = "\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t";
     const char *run = c == ' ' ? spaces : tabs;
@@ -2211,16 +2211,16 @@ static int put_line(fxjs_sink *s, uint8_t c, size_t n) {
         k = n < room ? n : room;
         TRY(put(s, run + 1, k));
     }
-    return FXJS_OK;
+    return FX_JSON_OK;
 }
 
-static int fixed_write(fxjs_sink *s, const uint8_t *bytes, size_t n) {
+static int fixed_write(fx_json_sink *s, const uint8_t *bytes, size_t n) {
     (void)s; (void)bytes; (void)n;
     return 1;
 }
 
-static int buffer_write(fxjs_sink *s, const uint8_t *bytes, size_t n) {
-    fxjs_buffer *b = (fxjs_buffer *)s;
+static int buffer_write(fx_json_sink *s, const uint8_t *bytes, size_t n) {
+    fx_json_buffer *b = (fx_json_buffer *)s;
     size_t need = s->end + n, cap = s->capacity ? s->capacity : 256;
     while (cap < need) cap += cap / 2;
     uint8_t *p = b->realloc_fn(b->context, s->buffer, s->capacity, cap);
@@ -2232,14 +2232,14 @@ static int buffer_write(fxjs_sink *s, const uint8_t *bytes, size_t n) {
     return 0;
 }
 
-void fxjs_buffer_init(fxjs_buffer *b, fxjs_realloc_fn realloc_fn, void *context) {
+void fx_json_buffer_init(fx_json_buffer *b, fx_json_realloc_fn realloc_fn, void *context) {
     memset(b, 0, sizeof *b);
     b->sink.write = buffer_write;
     b->realloc_fn = realloc_fn;
     b->context = context;
 }
 
-void fxjs_buffer_free(fxjs_buffer *b) {
+void fx_json_buffer_free(fx_json_buffer *b) {
     if (b->sink.buffer) b->realloc_fn(b->context, b->sink.buffer, b->sink.capacity, 0);
     b->sink.buffer = NULL;
     b->sink.end = b->sink.capacity = 0;
@@ -2282,14 +2282,14 @@ static size_t quoted_length(const uint8_t *s, size_t n, bool ascii) {
     }
 }
 
-static int put_u_escape(fxjs_sink *o, uint32_t v) {
+static int put_u_escape(fx_json_sink *o, uint32_t v) {
     static const char hexd[] = "0123456789abcdef";
     uint8_t b[6] = {'\\', 'u', (uint8_t)hexd[(v >> 12) & 15], (uint8_t)hexd[(v >> 8) & 15], (uint8_t)hexd[(v >> 4) & 15], (uint8_t)hexd[v & 15]};
     return put(o, b, 6);
 }
 
 /* s escaped as JSON requires; bytes that are not UTF-8 become U+FFFD. */
-static int put_escaped(fxjs_sink *o, const uint8_t *s, size_t n, bool ascii) {
+static int put_escaped(fx_json_sink *o, const uint8_t *s, size_t n, bool ascii) {
     size_t run = 0, i = 0;
     for (;;) {
         i = plain_run(s, i, n, '"');
@@ -2329,7 +2329,7 @@ static int put_escaped(fxjs_sink *o, const uint8_t *s, size_t n, bool ascii) {
     return put(o, s + run, n - run);
 }
 
-static int put_quoted(fxjs_sink *o, const uint8_t *s, size_t n, bool ascii) {
+static int put_quoted(fx_json_sink *o, const uint8_t *s, size_t n, bool ascii) {
     TRY(put_byte(o, '"'));
     TRY(put_escaped(o, s, n, ascii));
     return put_byte(o, '"');
@@ -2337,7 +2337,7 @@ static int put_quoted(fxjs_sink *o, const uint8_t *s, size_t n, bool ascii) {
 
 /* --- CBOR ------------------------------------------------------------- */
 
-static int cbor_put_head(fxjs_sink *o, uint8_t major, uint64_t argument) {
+static int cbor_put_head(fx_json_sink *o, uint8_t major, uint64_t argument) {
     uint8_t buf[9], m = (uint8_t)(major << 5);
     size_t size;
     if (argument < 24) { buf[0] = m | (uint8_t)argument; size = 1; }
@@ -2374,7 +2374,7 @@ static bool exact_half(double v, uint16_t *out) {
     return false;
 }
 
-static int cbor_put_float(fxjs_sink *o, double v) {
+static int cbor_put_float(fx_json_sink *o, double v) {
     uint8_t buf[9];
     if (v != v) return put(o, "\xF9\x7E\x00", 3);
     uint16_t half;
@@ -2396,7 +2396,7 @@ static int cbor_put_float(fxjs_sink *o, double v) {
 }
 
 /* Text with every byte that is not UTF-8 as U+FFFD. */
-static int cbor_put_text(fxjs_sink *o, const uint8_t *s, size_t n) {
+static int cbor_put_text(fx_json_sink *o, const uint8_t *s, size_t n) {
     size_t extra = 0, i = 0;
     for (;;) {
         i = ascii_run(s, i, n);
@@ -2429,8 +2429,8 @@ enum { STYLE_EXPANDED, STYLE_FILLED };
 #define MAX_LINE_WIDTH 240
 #define TAB_COLUMNS 4
 
-void fxjs_writer_init(fxjs_writer *w, fxjs_sink *sink, const fxjs_writer_options *options) {
-    memset(w, 0, offsetof(fxjs_writer, events));
+void fx_json_writer_init(fx_json_writer *w, fx_json_sink *sink, const fx_json_writer_options *options) {
+    memset(w, 0, offsetof(fx_json_writer, events));
     w->sink = sink;
     w->options = *options;
     w->first = 1;
@@ -2438,17 +2438,17 @@ void fxjs_writer_init(fxjs_writer *w, fxjs_sink *sink, const fxjs_writer_options
     w->style = STYLE_EXPANDED;
 }
 
-static size_t line_width(const fxjs_writer *w) {
+static size_t line_width(const fx_json_writer *w) {
     return w->options.line_width < MAX_LINE_WIDTH ? w->options.line_width : MAX_LINE_WIDTH;
 }
 
-static void after_scalar(fxjs_writer *w) {
+static void after_scalar(fx_json_writer *w) {
     w->awaiting_value = 0;
     w->first = 0;
 }
 
-static int cbor_start(fxjs_writer *w) {
-    if (w->tagged) return FXJS_OK;
+static int cbor_start(fx_json_writer *w) {
+    if (w->tagged) return FX_JSON_OK;
     w->tagged = 1;
     return put(w->sink, "\xD9\xD9\xF7", 3);
 }
@@ -2460,15 +2460,15 @@ typedef struct piece {
     bool string;
 } piece;
 
-static size_t piece_length(const fxjs_writer *w, piece p) {
+static size_t piece_length(const fx_json_writer *w, piece p) {
     return p.string ? quoted_length(p.bytes, p.length, w->options.escape_unicode) : p.length;
 }
 
-static int piece_put(fxjs_writer *w, piece p) {
+static int piece_put(fx_json_writer *w, piece p) {
     return p.string ? put_quoted(w->sink, p.bytes, p.length, w->options.escape_unicode) : put(w->sink, p.bytes, p.length);
 }
 
-static int newline(fxjs_writer *w, size_t level) {
+static int newline(fx_json_writer *w, size_t level) {
     if (w->options.use_tabs) {
         TRY(put_line(w->sink, '\t', level));
         w->column = level * TAB_COLUMNS;
@@ -2476,13 +2476,13 @@ static int newline(fxjs_writer *w, size_t level) {
         TRY(put_line(w->sink, ' ', level * w->options.indent));
         w->column = level * w->options.indent;
     }
-    return FXJS_OK;
+    return FX_JSON_OK;
 }
 
 /* What goes before an item of the innermost written container. */
-static int line_prefix(fxjs_writer *w, size_t len) {
-    if (w->line_depth == 0) return FXJS_OK;
-    if (w->after_key) { w->after_key = 0; return FXJS_OK; }
+static int line_prefix(fx_json_writer *w, size_t len) {
+    if (w->line_depth == 0) return FX_JSON_OK;
+    if (w->after_key) { w->after_key = 0; return FX_JSON_OK; }
     if (w->style == STYLE_EXPANDED) {
         if (!w->line_first) TRY(put_byte(w->sink, ','));
         TRY(newline(w, w->line_depth));
@@ -2496,10 +2496,10 @@ static int line_prefix(fxjs_writer *w, size_t len) {
         TRY(newline(w, w->line_depth));
     }
     w->line_first = 0;
-    return FXJS_OK;
+    return FX_JSON_OK;
 }
 
-static void push_line(fxjs_writer *w, bool is_object, uint8_t style) {
+static void push_line(fx_json_writer *w, bool is_object, uint8_t style) {
     uint64_t bit = (uint64_t)1 << (w->line_depth % 64);
     if (is_object) w->line_objects[w->line_depth / 64] |= bit;
     else w->line_objects[w->line_depth / 64] &= ~bit;
@@ -2509,15 +2509,15 @@ static void push_line(fxjs_writer *w, bool is_object, uint8_t style) {
     w->after_key = 0;
 }
 
-static void start_holding(fxjs_writer *w, bool is_object) {
+static void start_holding(fx_json_writer *w, bool is_object) {
     w->holding = 1;
     w->held_at = w->column;
-    w->levels[0] = (fxjs_layout_level){is_object, 1, 0};
+    w->levels[0] = (fx_json_layout_level){is_object, 1, 0};
     w->level_count = 1;
     w->width = 0;
 }
 
-static int line_open(fxjs_writer *w, bool is_object) {
+static int line_open(fx_json_writer *w, bool is_object) {
     if (w->style == STYLE_FILLED) w->style = STYLE_EXPANDED;
     TRY(line_prefix(w, 1));
     TRY(put_byte(w->sink, is_object ? '{' : '['));
@@ -2526,26 +2526,26 @@ static int line_open(fxjs_writer *w, bool is_object) {
     w->text_len = 0;
     if (line_width(w) > 0) start_holding(w, is_object);
     else push_line(w, is_object, STYLE_EXPANDED);
-    return FXJS_OK;
+    return FX_JSON_OK;
 }
 
-static int line_key(fxjs_writer *w, const uint8_t *quoted, size_t n) {
+static int line_key(fx_json_writer *w, const uint8_t *quoted, size_t n) {
     TRY(line_prefix(w, 0));
     TRY(put(w->sink, quoted, n));
     TRY(put(w->sink, ": ", 2));
     w->column += n + 2;
     w->after_key = 1;
-    return FXJS_OK;
+    return FX_JSON_OK;
 }
 
-static int line_value(fxjs_writer *w, const uint8_t *text, size_t n) {
+static int line_value(fx_json_writer *w, const uint8_t *text, size_t n) {
     TRY(line_prefix(w, n));
     TRY(put(w->sink, text, n));
     w->column += n;
-    return FXJS_OK;
+    return FX_JSON_OK;
 }
 
-static int line_close(fxjs_writer *w) {
+static int line_close(fx_json_writer *w) {
     w->line_depth--;
     bool is_object = (w->line_objects[w->line_depth / 64] >> (w->line_depth % 64)) & 1;
     if (!w->line_first) TRY(newline(w, w->line_depth));
@@ -2554,12 +2554,12 @@ static int line_close(fxjs_writer *w) {
     w->style = STYLE_EXPANDED;
     w->line_first = 0;
     w->after_key = 0;
-    return FXJS_OK;
+    return FX_JSON_OK;
 }
 
 /* Escape a piece into the text buffer after what is held, without keeping
    it: its length, or -1 if it does not fit. */
-static ptrdiff_t stage(fxjs_writer *w, piece p) {
+static ptrdiff_t stage(fx_json_writer *w, piece p) {
     uint8_t *room = w->text + w->text_len;
     size_t room_len = TEXT_CAPACITY - w->text_len;
     if (!p.string) {
@@ -2573,13 +2573,13 @@ static ptrdiff_t stage(fxjs_writer *w, piece p) {
         room[p.length + 1] = '"';
         return (ptrdiff_t)(p.length + 2);
     }
-    fxjs_sink fixed = {room, 0, room_len, fixed_write, NULL};
+    fx_json_sink fixed = {room, 0, room_len, fixed_write, NULL};
     if (put_quoted(&fixed, p.bytes, p.length, w->options.escape_unicode)) return -1;
     return (ptrdiff_t)fixed.end;
 }
 
-static void measure(fxjs_writer *w, uint8_t kind, size_t len) {
-    fxjs_layout_level *top = &w->levels[w->level_count - 1];
+static void measure(fx_json_writer *w, uint8_t kind, size_t len) {
+    fx_json_layout_level *top = &w->levels[w->level_count - 1];
     switch (kind) {
     case EV_KEY:
         w->width += (top->first ? 1u : 2u) + len + 2;
@@ -2587,7 +2587,7 @@ static void measure(fxjs_writer *w, uint8_t kind, size_t len) {
         top->after_key = 1;
         break;
     case EV_CLOSE: {
-        fxjs_layout_level closed = w->levels[--w->level_count];
+        fx_json_layout_level closed = w->levels[--w->level_count];
         w->width += closed.is_object && !closed.first ? 2 : 1;
         break;
     }
@@ -2600,35 +2600,35 @@ static void measure(fxjs_writer *w, uint8_t kind, size_t len) {
         if (kind == EV_VALUE) w->width += len;
         else {
             w->width += 1;
-            w->levels[w->level_count++] = (fxjs_layout_level){kind == EV_OBJECT, 1, 0};
+            w->levels[w->level_count++] = (fx_json_layout_level){kind == EV_OBJECT, 1, 0};
         }
         break;
     }
 }
 
 /* Keep an event whose text is already staged. False if there is no room. */
-static bool hold(fxjs_writer *w, uint8_t kind, size_t len) {
+static bool hold(fx_json_writer *w, uint8_t kind, size_t len) {
     if (w->event_count == MAX_EVENTS) return false;
-    w->events[w->event_count++] = (fxjs_layout_event){kind, w->text_len, (uint16_t)len};
+    w->events[w->event_count++] = (fx_json_layout_event){kind, w->text_len, (uint16_t)len};
     w->text_len += (uint16_t)len;
     measure(w, kind, len);
     return true;
 }
 
-static bool held_fits(const fxjs_writer *w) {
+static bool held_fits(const fx_json_writer *w) {
     size_t closers = 0;
     for (size_t i = 0; i < w->level_count; i++) closers += w->levels[i].is_object && !w->levels[i].first ? 2 : 1;
     return w->held_at + w->width + closers + 1 < line_width(w);
 }
 
 /* One line's worth of held events: written if `write`, measured either way. */
-static int walk_line(fxjs_writer *w, bool write, const fxjs_layout_event *events, size_t count, bool is_object, size_t *width_out) {
-    fxjs_layout_level levels[MAX_EVENTS + 1];
-    levels[0] = (fxjs_layout_level){is_object, 1, 0};
+static int walk_line(fx_json_writer *w, bool write, const fx_json_layout_event *events, size_t count, bool is_object, size_t *width_out) {
+    fx_json_layout_level levels[MAX_EVENTS + 1];
+    levels[0] = (fx_json_layout_level){is_object, 1, 0};
     size_t depth = 1, width = 0;
     for (size_t k = 0; k < count; k++) {
-        fxjs_layout_event e = events[k];
-        fxjs_layout_level *top = &levels[depth - 1];
+        fx_json_layout_event e = events[k];
+        fx_json_layout_level *top = &levels[depth - 1];
         const uint8_t *parts[3] = {(const uint8_t *)"", (const uint8_t *)"", (const uint8_t *)""};
         size_t lens[3] = {0, 0, 0};
         switch (e.kind) {
@@ -2643,7 +2643,7 @@ static int walk_line(fxjs_writer *w, bool write, const fxjs_layout_event *events
             top->after_key = 1;
             break;
         case EV_CLOSE: {
-            fxjs_layout_level closed = levels[--depth];
+            fx_json_layout_level closed = levels[--depth];
             const char *c = !closed.is_object ? "]" : closed.first ? "}" : " }";
             parts[1] = (const uint8_t *)c;
             lens[1] = cstr_length(c);
@@ -2659,7 +2659,7 @@ static int walk_line(fxjs_writer *w, bool write, const fxjs_layout_event *events
             else {
                 parts[1] = (const uint8_t *)(e.kind == EV_OBJECT ? "{" : "[");
                 lens[1] = 1;
-                levels[depth++] = (fxjs_layout_level){e.kind == EV_OBJECT, 1, 0};
+                levels[depth++] = (fx_json_layout_level){e.kind == EV_OBJECT, 1, 0};
             }
             break;
         }
@@ -2669,15 +2669,15 @@ static int walk_line(fxjs_writer *w, bool write, const fxjs_layout_event *events
         }
     }
     *width_out = width;
-    return FXJS_OK;
+    return FX_JSON_OK;
 }
 
-static bool has_container(const fxjs_layout_event *events, size_t count) {
+static bool has_container(const fx_json_layout_event *events, size_t count) {
     for (size_t i = 0; i < count; i++) if (events[i].kind == EV_OBJECT || events[i].kind == EV_ARRAY) return true;
     return false;
 }
 
-static ptrdiff_t matching_close(const fxjs_layout_event *events, size_t count, size_t open_at) {
+static ptrdiff_t matching_close(const fx_json_layout_event *events, size_t count, size_t open_at) {
     size_t nesting = 0;
     for (size_t i = open_at; i < count; i++) {
         uint8_t k = events[i].kind;
@@ -2688,7 +2688,7 @@ static ptrdiff_t matching_close(const fxjs_layout_event *events, size_t count, s
 }
 
 /* Hold back, as the undecided container, the events from `from` on. */
-static void hold_from(fxjs_writer *w, size_t from, bool is_object) {
+static void hold_from(fx_json_writer *w, size_t from, bool is_object) {
     size_t kept = w->event_count - from;
     size_t text_from = kept > 0 ? w->events[from].start : w->text_len;
     memmove(w->text, w->text + text_from, w->text_len - text_from);
@@ -2703,12 +2703,12 @@ static void hold_from(fxjs_writer *w, size_t from, bool is_object) {
 }
 
 /* The held container does not fit on one line: write it out after all. */
-static int unfold(fxjs_writer *w) {
+static int unfold(fx_json_writer *w) {
     w->holding = 0;
     bool is_object = w->levels[0].is_object;
     push_line(w, is_object, !is_object && !has_container(w->events, w->event_count) ? STYLE_FILLED : STYLE_EXPANDED);
     for (size_t i = 0; i < w->event_count; i++) {
-        fxjs_layout_event e = w->events[i];
+        fx_json_layout_event e = w->events[i];
         switch (e.kind) {
         case EV_KEY: TRY(line_key(w, w->text + e.start, e.length)); break;
         case EV_VALUE: TRY(line_value(w, w->text + e.start, e.length)); break;
@@ -2723,9 +2723,9 @@ static int unfold(fxjs_writer *w) {
             if (end < 0) {
                 hold_from(w, i + 1, inner_is_object);
                 if (!held_fits(w)) return unfold(w);
-                return FXJS_OK;
+                return FX_JSON_OK;
             }
-            const fxjs_layout_event *inner = w->events + i + 1;
+            const fx_json_layout_event *inner = w->events + i + 1;
             size_t inner_count = (size_t)end - i, width;
             TRY(walk_line(w, false, inner, inner_count, inner_is_object, &width));
             if (w->column + width + 1 < line_width(w)) {
@@ -2742,21 +2742,21 @@ static int unfold(fxjs_writer *w) {
     }
     w->event_count = 0;
     w->text_len = 0;
-    return FXJS_OK;
+    return FX_JSON_OK;
 }
 
-static int pretty_open(fxjs_writer *w, bool is_object) {
+static int pretty_open(fx_json_writer *w, bool is_object) {
     while (w->holding) {
-        if (hold(w, is_object ? EV_OBJECT : EV_ARRAY, 0)) return held_fits(w) ? FXJS_OK : unfold(w);
+        if (hold(w, is_object ? EV_OBJECT : EV_ARRAY, 0)) return held_fits(w) ? FX_JSON_OK : unfold(w);
         TRY(unfold(w));
     }
     return line_open(w, is_object);
 }
 
-static int pretty_close(fxjs_writer *w) {
+static int pretty_close(fx_json_writer *w) {
     while (w->holding) {
         if (hold(w, EV_CLOSE, 0)) {
-            if (w->level_count > 0) return held_fits(w) ? FXJS_OK : unfold(w);
+            if (w->level_count > 0) return held_fits(w) ? FX_JSON_OK : unfold(w);
             if (w->held_at + w->width + 1 < line_width(w)) {
                 size_t width;
                 TRY(walk_line(w, true, w->events, w->event_count, w->levels[0].is_object, &width));
@@ -2764,7 +2764,7 @@ static int pretty_close(fxjs_writer *w) {
                 w->holding = 0;
                 w->event_count = 0;
                 w->text_len = 0;
-                return FXJS_OK;
+                return FX_JSON_OK;
             }
             return unfold(w);
         }
@@ -2773,7 +2773,7 @@ static int pretty_close(fxjs_writer *w) {
     return line_close(w);
 }
 
-static int pretty_key(fxjs_writer *w, const uint8_t *name, size_t n) {
+static int pretty_key(fx_json_writer *w, const uint8_t *name, size_t n) {
     bool ascii = w->options.escape_unicode;
     for (;;) {
         ptrdiff_t len = stage(w, (piece){name, n, true});
@@ -2784,10 +2784,10 @@ static int pretty_key(fxjs_writer *w, const uint8_t *name, size_t n) {
             TRY(put(w->sink, ": ", 2));
             w->column += quoted_length(name, n, ascii) + 2;
             w->after_key = 1;
-            return FXJS_OK;
+            return FX_JSON_OK;
         }
         if (w->holding) {
-            if (hold(w, EV_KEY, (size_t)len)) return held_fits(w) ? FXJS_OK : unfold(w);
+            if (hold(w, EV_KEY, (size_t)len)) return held_fits(w) ? FX_JSON_OK : unfold(w);
             TRY(unfold(w));
             continue;
         }
@@ -2795,7 +2795,7 @@ static int pretty_key(fxjs_writer *w, const uint8_t *name, size_t n) {
     }
 }
 
-static FX_NOINLINE int pretty_value(fxjs_writer *w, piece p) {
+static FX_NOINLINE int pretty_value(fx_json_writer *w, piece p) {
     for (;;) {
         if (!w->holding) {
             if (w->line_depth == 0 || w->style == STYLE_EXPANDED) {
@@ -2809,15 +2809,15 @@ static FX_NOINLINE int pretty_value(fxjs_writer *w, piece p) {
             TRY(line_prefix(w, n));
             TRY(piece_put(w, p));
             w->column += n;
-            return FXJS_OK;
+            return FX_JSON_OK;
         }
         ptrdiff_t len = stage(w, p);
-        if (len >= 0 && hold(w, EV_VALUE, (size_t)len)) return held_fits(w) ? FXJS_OK : unfold(w);
+        if (len >= 0 && hold(w, EV_VALUE, (size_t)len)) return held_fits(w) ? FX_JSON_OK : unfold(w);
         TRY(unfold(w));
     }
 }
 
-static int text_scalar(fxjs_writer *w, piece p) {
+static int text_scalar(fx_json_writer *w, piece p) {
     if (w->options.indent == 0) {
         if (!w->awaiting_value && w->depth > 0 && !w->first) TRY(put_byte(w->sink, ','));
         return piece_put(w, p);
@@ -2825,9 +2825,9 @@ static int text_scalar(fxjs_writer *w, piece p) {
     return pretty_value(w, p);
 }
 
-static int writer_open(fxjs_writer *w, bool is_object) {
-    if (w->depth >= FXJS_MAX_DEPTH_LIMIT) return FXJS_TOO_DEEP;
-    if (w->options.format == FXJS_FORMAT_CBOR) {
+static int writer_open(fx_json_writer *w, bool is_object) {
+    if (w->depth >= FX_JSON_MAX_DEPTH_LIMIT) return FX_JSON_TOO_DEEP;
+    if (w->options.format == FX_JSON_FORMAT_CBOR) {
         TRY(cbor_start(w));
         TRY(put_byte(w->sink, is_object ? 0xBF : 0x9F));
     } else if (w->options.indent == 0) {
@@ -2840,25 +2840,25 @@ static int writer_open(fxjs_writer *w, bool is_object) {
     else w->objects[w->depth / 64] &= ~bit;
     w->depth++;
     w->first = 1;
-    return FXJS_OK;
+    return FX_JSON_OK;
 }
 
-static int writer_close(fxjs_writer *w, bool is_object) {
-    if (w->options.format == FXJS_FORMAT_CBOR) TRY(put_byte(w->sink, BREAK_BYTE));
+static int writer_close(fx_json_writer *w, bool is_object) {
+    if (w->options.format == FX_JSON_FORMAT_CBOR) TRY(put_byte(w->sink, BREAK_BYTE));
     else if (w->options.indent == 0) TRY(put_byte(w->sink, is_object ? '}' : ']'));
     else TRY(pretty_close(w));
     w->depth--;
     w->first = 0;
-    return FXJS_OK;
+    return FX_JSON_OK;
 }
 
-fxjs_status fxjs_write_begin_object(fxjs_writer *w) { return (fxjs_status)writer_open(w, true); }
-fxjs_status fxjs_write_end_object(fxjs_writer *w) { return (fxjs_status)writer_close(w, true); }
-fxjs_status fxjs_write_begin_array(fxjs_writer *w) { return (fxjs_status)writer_open(w, false); }
-fxjs_status fxjs_write_end_array(fxjs_writer *w) { return (fxjs_status)writer_close(w, false); }
+fx_json_status fx_json_write_begin_object(fx_json_writer *w) { return (fx_json_status)writer_open(w, true); }
+fx_json_status fx_json_write_end_object(fx_json_writer *w) { return (fx_json_status)writer_close(w, true); }
+fx_json_status fx_json_write_begin_array(fx_json_writer *w) { return (fx_json_status)writer_open(w, false); }
+fx_json_status fx_json_write_end_array(fx_json_writer *w) { return (fx_json_status)writer_close(w, false); }
 
-fxjs_status fxjs_write_key(fxjs_writer *w, const uint8_t *name, size_t length) {
-    if (w->options.format == FXJS_FORMAT_CBOR) TRY(cbor_put_text(w->sink, name, length));
+fx_json_status fx_json_write_key(fx_json_writer *w, const uint8_t *name, size_t length) {
+    if (w->options.format == FX_JSON_FORMAT_CBOR) TRY(cbor_put_text(w->sink, name, length));
     else if (w->options.indent == 0) {
         if (!w->first) TRY(put_byte(w->sink, ','));
         w->first = 0;
@@ -2866,32 +2866,32 @@ fxjs_status fxjs_write_key(fxjs_writer *w, const uint8_t *name, size_t length) {
         TRY(put_byte(w->sink, ':'));
     } else TRY(pretty_key(w, name, length));
     w->awaiting_value = 1;
-    return FXJS_OK;
+    return FX_JSON_OK;
 }
 
-static int scalar(fxjs_writer *w, const char *text, uint8_t cbor_byte) {
-    if (w->options.format == FXJS_FORMAT_CBOR) {
+static int scalar(fx_json_writer *w, const char *text, uint8_t cbor_byte) {
+    if (w->options.format == FX_JSON_FORMAT_CBOR) {
         TRY(cbor_start(w));
         TRY(put_byte(w->sink, cbor_byte));
     } else TRY(text_scalar(w, (piece){(const uint8_t *)text, cstr_length(text), false}));
     after_scalar(w);
-    return FXJS_OK;
+    return FX_JSON_OK;
 }
 
-fxjs_status fxjs_write_null(fxjs_writer *w) { return (fxjs_status)scalar(w, "null", 0xF6); }
-fxjs_status fxjs_write_bool(fxjs_writer *w, bool value) { return (fxjs_status)scalar(w, value ? "true" : "false", value ? 0xF5 : 0xF4); }
+fx_json_status fx_json_write_null(fx_json_writer *w) { return (fx_json_status)scalar(w, "null", 0xF6); }
+fx_json_status fx_json_write_bool(fx_json_writer *w, bool value) { return (fx_json_status)scalar(w, value ? "true" : "false", value ? 0xF5 : 0xF4); }
 
-fxjs_status fxjs_write_string(fxjs_writer *w, const uint8_t *text, size_t length) {
-    if (w->options.format == FXJS_FORMAT_CBOR) {
+fx_json_status fx_json_write_string(fx_json_writer *w, const uint8_t *text, size_t length) {
+    if (w->options.format == FX_JSON_FORMAT_CBOR) {
         TRY(cbor_start(w));
         TRY(cbor_put_text(w->sink, text, length));
     } else TRY(text_scalar(w, (piece){text, length, true}));
     after_scalar(w);
-    return FXJS_OK;
+    return FX_JSON_OK;
 }
 
-fxjs_status fxjs_write_begin_string(fxjs_writer *w) {
-    if (w->options.format == FXJS_FORMAT_CBOR) {
+fx_json_status fx_json_write_begin_string(fx_json_writer *w) {
+    if (w->options.format == FX_JSON_FORMAT_CBOR) {
         TRY(cbor_start(w));
         TRY(put_byte(w->sink, 0x7F));
     } else {
@@ -2905,20 +2905,20 @@ fxjs_status fxjs_write_begin_string(fxjs_writer *w) {
         TRY(put_byte(w->sink, '"'));
     }
     w->in_string = 1;
-    return FXJS_OK;
+    return FX_JSON_OK;
 }
 
 /* Whole characters of a string written in parts. */
-static int string_bytes(fxjs_writer *w, const uint8_t *s, size_t n) {
-    if (n == 0) return FXJS_OK;
-    if (w->options.format == FXJS_FORMAT_CBOR) return cbor_put_text(w->sink, s, n);
+static int string_bytes(fx_json_writer *w, const uint8_t *s, size_t n) {
+    if (n == 0) return FX_JSON_OK;
+    if (w->options.format == FX_JSON_FORMAT_CBOR) return cbor_put_text(w->sink, s, n);
     bool ascii = w->options.escape_unicode;
     TRY(put_escaped(w->sink, s, n, ascii));
     if (w->options.indent != 0) w->column += quoted_length(s, n, ascii) - 2;
-    return FXJS_OK;
+    return FX_JSON_OK;
 }
 
-fxjs_status fxjs_write_string_part(fxjs_writer *w, const uint8_t *part, size_t length) {
+fx_json_status fx_json_write_string_part(fx_json_writer *w, const uint8_t *part, size_t length) {
     if (w->pending_len > 0) {
         size_t wanted = lead_length(w->pending[0]);
         while (w->pending_len < wanted && length > 0 && is_continuation(part[0])) {
@@ -2926,7 +2926,7 @@ fxjs_status fxjs_write_string_part(fxjs_writer *w, const uint8_t *part, size_t l
             part++;
             length--;
         }
-        if (w->pending_len < wanted && length == 0) return FXJS_OK;
+        if (w->pending_len < wanted && length == 0) return FX_JSON_OK;
         TRY(string_bytes(w, w->pending, w->pending_len));
         w->pending_len = 0;
     }
@@ -2934,161 +2934,161 @@ fxjs_status fxjs_write_string_part(fxjs_writer *w, const uint8_t *part, size_t l
     TRY(string_bytes(w, part, whole));
     memcpy(w->pending, part + whole, length - whole);
     w->pending_len = (uint8_t)(length - whole);
-    return FXJS_OK;
+    return FX_JSON_OK;
 }
 
-fxjs_status fxjs_write_end_string(fxjs_writer *w) {
+fx_json_status fx_json_write_end_string(fx_json_writer *w) {
     TRY(string_bytes(w, w->pending, w->pending_len));
     w->pending_len = 0;
-    if (w->options.format == FXJS_FORMAT_CBOR) TRY(put_byte(w->sink, BREAK_BYTE));
+    if (w->options.format == FX_JSON_FORMAT_CBOR) TRY(put_byte(w->sink, BREAK_BYTE));
     else {
         TRY(put_byte(w->sink, '"'));
         if (w->options.indent != 0) w->column++;
     }
     w->in_string = 0;
     after_scalar(w);
-    return FXJS_OK;
+    return FX_JSON_OK;
 }
 
 /* Digits already in their final form, written as a number. */
-static int raw_number(fxjs_writer *w, const uint8_t *text, size_t n) {
+static int raw_number(fx_json_writer *w, const uint8_t *text, size_t n) {
     TRY(text_scalar(w, (piece){text, n, false}));
     after_scalar(w);
-    return FXJS_OK;
+    return FX_JSON_OK;
 }
 
-fxjs_status fxjs_write_raw_number(fxjs_writer *w, const uint8_t *text, size_t length) { return (fxjs_status)raw_number(w, text, length); }
+fx_json_status fx_json_write_raw_number(fx_json_writer *w, const uint8_t *text, size_t length) { return (fx_json_status)raw_number(w, text, length); }
 
-fxjs_status fxjs_write_f64(fxjs_writer *w, double value) {
+fx_json_status fx_json_write_f64(fx_json_writer *w, double value) {
     bool finite = is_finite_double(value);
-    if (w->options.format == FXJS_FORMAT_CBOR) {
-        if (finite || w->options.non_finite == FXJS_NON_FINITE_LITERAL) {
+    if (w->options.format == FX_JSON_FORMAT_CBOR) {
+        if (finite || w->options.non_finite == FX_JSON_NON_FINITE_LITERAL) {
             TRY(cbor_start(w));
             TRY(cbor_put_float(w->sink, value));
-        } else if (w->options.non_finite == FXJS_NON_FINITE_NULL) {
+        } else if (w->options.non_finite == FX_JSON_NON_FINITE_NULL) {
             TRY(cbor_start(w));
             TRY(put_byte(w->sink, 0xF6));
-        } else return FXJS_NON_FINITE_NUMBER;
+        } else return FX_JSON_NON_FINITE_NUMBER;
         after_scalar(w);
-        return FXJS_OK;
+        return FX_JSON_OK;
     }
-    char buf[FXJS_MAX_FLOAT_LEN];
-    if (finite) return (fxjs_status)raw_number(w, (const uint8_t *)buf, fxjs_format_f64(value, buf));
-    if (w->options.non_finite == FXJS_NON_FINITE_FAIL) return FXJS_NON_FINITE_NUMBER;
-    if (w->options.non_finite == FXJS_NON_FINITE_NULL) return (fxjs_status)raw_number(w, (const uint8_t *)"null", 4);
-    return (fxjs_status)raw_number(w, (const uint8_t *)buf, float_text(value, buf));
+    char buf[FX_JSON_MAX_FLOAT_LEN];
+    if (finite) return (fx_json_status)raw_number(w, (const uint8_t *)buf, fx_json_format_f64(value, buf));
+    if (w->options.non_finite == FX_JSON_NON_FINITE_FAIL) return FX_JSON_NON_FINITE_NUMBER;
+    if (w->options.non_finite == FX_JSON_NON_FINITE_NULL) return (fx_json_status)raw_number(w, (const uint8_t *)"null", 4);
+    return (fx_json_status)raw_number(w, (const uint8_t *)buf, float_text(value, buf));
 }
 
 /* A narrower float: shortest in its own digits in text, the double in CBOR. */
-static int narrow_float(fxjs_writer *w, double wide, uint64_t bits, uint32_t mantissa_bits, uint32_t exponent_bits) {
-    if (w->options.format == FXJS_FORMAT_CBOR || !is_finite_double(wide)) return fxjs_write_f64(w, wide);
-    char buf[FXJS_MAX_FLOAT_LEN];
-    return raw_number(w, (const uint8_t *)buf, fxjs_format_float_bits(bits, mantissa_bits, exponent_bits, buf));
+static int narrow_float(fx_json_writer *w, double wide, uint64_t bits, uint32_t mantissa_bits, uint32_t exponent_bits) {
+    if (w->options.format == FX_JSON_FORMAT_CBOR || !is_finite_double(wide)) return fx_json_write_f64(w, wide);
+    char buf[FX_JSON_MAX_FLOAT_LEN];
+    return raw_number(w, (const uint8_t *)buf, fx_json_format_float_bits(bits, mantissa_bits, exponent_bits, buf));
 }
 
-fxjs_status fxjs_write_f32(fxjs_writer *w, float value) {
-    return (fxjs_status)narrow_float(w, (double)value, bits_of_float(value), 23, 8);
+fx_json_status fx_json_write_f32(fx_json_writer *w, float value) {
+    return (fx_json_status)narrow_float(w, (double)value, bits_of_float(value), 23, 8);
 }
 
-fxjs_status fxjs_write_f16(fxjs_writer *w, uint16_t bits) {
-    return (fxjs_status)narrow_float(w, half_to_double(bits), bits, 10, 5);
+fx_json_status fx_json_write_f16(fx_json_writer *w, uint16_t bits) {
+    return (fx_json_status)narrow_float(w, half_to_double(bits), bits, 10, 5);
 }
 
-fxjs_status fxjs_write_int128(fxjs_writer *w, bool negative, uint64_t lo, uint64_t hi) {
+fx_json_status fx_json_write_int128(fx_json_writer *w, bool negative, uint64_t lo, uint64_t hi) {
     u128 m = {lo, hi};
-    if (w->options.format == FXJS_FORMAT_CBOR) {
+    if (w->options.format == FX_JSON_FORMAT_CBOR) {
         if (hi == 0 && (!negative || lo != 0)) {
             TRY(cbor_start(w));
             if (negative) TRY(cbor_put_head(w->sink, MAJOR_NEGATIVE, lo - 1));
             else TRY(cbor_put_head(w->sink, MAJOR_UNSIGNED, lo));
             after_scalar(w);
-            return FXJS_OK;
+            return FX_JSON_OK;
         }
         if (negative && hi == 1 && lo == 0) {
             TRY(cbor_start(w));
             TRY(cbor_put_head(w->sink, MAJOR_NEGATIVE, UINT64_MAX));
             after_scalar(w);
-            return FXJS_OK;
+            return FX_JSON_OK;
         }
-        if (hi == 0 && lo == 0) return fxjs_write_u64(w, 0);
+        if (hi == 0 && lo == 0) return fx_json_write_u64(w, 0);
         double d = u128_to_double(m);
-        return fxjs_write_f64(w, negative ? -d : d);
+        return fx_json_write_f64(w, negative ? -d : d);
     }
     char buf[48];
     size_t n = format_u128(m, buf + sizeof buf);
     if (negative && (lo | hi)) buf[sizeof buf - ++n] = '-';
-    return (fxjs_status)raw_number(w, (const uint8_t *)buf + sizeof buf - n, n);
+    return (fx_json_status)raw_number(w, (const uint8_t *)buf + sizeof buf - n, n);
 }
 
-fxjs_status fxjs_write_i64(fxjs_writer *w, int64_t value) {
+fx_json_status fx_json_write_i64(fx_json_writer *w, int64_t value) {
     bool negative = value < 0;
     uint64_t magnitude = negative ? 0 - (uint64_t)value : (uint64_t)value;
-    if (w->options.format == FXJS_FORMAT_CBOR) return fxjs_write_int128(w, negative, magnitude, 0);
+    if (w->options.format == FX_JSON_FORMAT_CBOR) return fx_json_write_int128(w, negative, magnitude, 0);
     char buf[24];
     size_t n = format_u64(magnitude, buf + 24);
     if (negative) buf[24 - ++n] = '-';
-    return (fxjs_status)raw_number(w, (const uint8_t *)buf + 24 - n, n);
+    return (fx_json_status)raw_number(w, (const uint8_t *)buf + 24 - n, n);
 }
 
-fxjs_status fxjs_write_u64(fxjs_writer *w, uint64_t value) {
-    if (w->options.format == FXJS_FORMAT_CBOR) {
+fx_json_status fx_json_write_u64(fx_json_writer *w, uint64_t value) {
+    if (w->options.format == FX_JSON_FORMAT_CBOR) {
         TRY(cbor_start(w));
         TRY(cbor_put_head(w->sink, MAJOR_UNSIGNED, value));
         after_scalar(w);
-        return FXJS_OK;
+        return FX_JSON_OK;
     }
     char buf[24];
     size_t n = format_u64(value, buf + 24);
-    return (fxjs_status)raw_number(w, (const uint8_t *)buf + 24 - n, n);
+    return (fx_json_status)raw_number(w, (const uint8_t *)buf + 24 - n, n);
 }
 
 static double number_f64(const uint8_t *text, size_t length) {
     double d;
-    if (fxjs_number_to_f64(text, length, &d)) return d;
+    if (fx_json_number_to_f64(text, length, &d)) return d;
     return double_of_bits(0x7FF8000000000000u);
 }
 
-fxjs_status fxjs_write_number(fxjs_writer *w, const uint8_t *text, size_t length) {
-    if (w->options.format == FXJS_FORMAT_CBOR || !fxjs_number_is_json(text, length)) {
+fx_json_status fx_json_write_number(fx_json_writer *w, const uint8_t *text, size_t length) {
+    if (w->options.format == FX_JSON_FORMAT_CBOR || !fx_json_number_is_json(text, length)) {
         bool negative;
         u128 m;
-        if (fxjs_number_is_integer(text, length) && parse_i128(text, length, &negative, &m))
-            return fxjs_write_int128(w, negative, m.lo, m.hi);
-        return fxjs_write_f64(w, number_f64(text, length));
+        if (fx_json_number_is_integer(text, length) && parse_i128(text, length, &negative, &m))
+            return fx_json_write_int128(w, negative, m.lo, m.hi);
+        return fx_json_write_f64(w, number_f64(text, length));
     }
-    return (fxjs_status)raw_number(w, text, length);
+    return (fx_json_status)raw_number(w, text, length);
 }
 
-fxjs_status fxjs_reformat(const uint8_t *input, size_t length, const fxjs_reader_options *read, const fxjs_writer_options *write,
-                          fxjs_sink *sink, fxjs_realloc_fn realloc_fn, void *context) {
-    fxjs_reader r;
-    fxjs_reader_init(&r, input, length, read, realloc_fn, context);
-    fxjs_writer *w = realloc_fn(context, NULL, 0, sizeof *w);
-    if (!w) { fxjs_reader_free(&r); return FXJS_OUT_OF_MEMORY; }
-    fxjs_writer_init(w, sink, write);
+fx_json_status fx_json_reformat(const uint8_t *input, size_t length, const fx_json_reader_options *read, const fx_json_writer_options *write,
+                          fx_json_sink *sink, fx_json_realloc_fn realloc_fn, void *context) {
+    fx_json_reader r;
+    fx_json_reader_init(&r, input, length, read, realloc_fn, context);
+    fx_json_writer *w = realloc_fn(context, NULL, 0, sizeof *w);
+    if (!w) { fx_json_reader_free(&r); return FX_JSON_OUT_OF_MEMORY; }
+    fx_json_writer_init(w, sink, write);
     int status;
-    fxjs_token t;
+    fx_json_token t;
     for (;;) {
-        status = fxjs_reader_next(&r, &t);
-        if (status || t.kind == FXJS_END) break;
+        status = fx_json_reader_next(&r, &t);
+        if (status || t.kind == FX_JSON_END) break;
         switch (t.kind) {
-        case FXJS_OBJECT_BEGIN: status = fxjs_write_begin_object(w); break;
-        case FXJS_OBJECT_END: status = fxjs_write_end_object(w); break;
-        case FXJS_ARRAY_BEGIN: status = fxjs_write_begin_array(w); break;
-        case FXJS_ARRAY_END: status = fxjs_write_end_array(w); break;
-        case FXJS_KEY: status = fxjs_write_key(w, t.text, t.length); break;
-        case FXJS_STRING: status = fxjs_write_string(w, t.text, t.length); break;
-        case FXJS_NUMBER: status = fxjs_write_number(w, t.text, t.length); break;
-        case FXJS_BOOL: status = fxjs_write_bool(w, t.boolean); break;
-        default: status = fxjs_write_null(w); break;
+        case FX_JSON_OBJECT_BEGIN: status = fx_json_write_begin_object(w); break;
+        case FX_JSON_OBJECT_END: status = fx_json_write_end_object(w); break;
+        case FX_JSON_ARRAY_BEGIN: status = fx_json_write_begin_array(w); break;
+        case FX_JSON_ARRAY_END: status = fx_json_write_end_array(w); break;
+        case FX_JSON_KEY: status = fx_json_write_key(w, t.text, t.length); break;
+        case FX_JSON_STRING: status = fx_json_write_string(w, t.text, t.length); break;
+        case FX_JSON_NUMBER: status = fx_json_write_number(w, t.text, t.length); break;
+        case FX_JSON_BOOL: status = fx_json_write_bool(w, t.boolean); break;
+        default: status = fx_json_write_null(w); break;
         }
         if (status) break;
     }
     realloc_fn(context, w, sizeof *w, 0);
-    fxjs_reader_free(&r);
-    return (fxjs_status)status;
+    fx_json_reader_free(&r);
+    return (fx_json_status)status;
 }
 
-uint32_t fxjs_abi_version(void) { return FX_JSON_ABI_VERSION; }
-size_t fxjs_reader_size(void) { return sizeof(fxjs_reader); }
-size_t fxjs_writer_size(void) { return sizeof(fxjs_writer); }
+uint32_t fx_json_abi_version(void) { return FX_JSON_ABI_VERSION; }
+size_t fx_json_reader_size(void) { return sizeof(fx_json_reader); }
+size_t fx_json_writer_size(void) { return sizeof(fx_json_writer); }

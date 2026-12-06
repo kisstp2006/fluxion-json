@@ -51,7 +51,7 @@ pub const Number = struct {
     pub fn asFloat(n: Number, comptime T: type) T {
         if (T == f64 or T == f32) {
             var v: T = undefined;
-            const read = if (T == f64) c.fxjs_number_to_f64 else c.fxjs_number_to_f32;
+            const read = if (T == f64) c.fx_json_number_to_f64 else c.fx_json_number_to_f32;
             if (read(n.text.ptr, n.text.len, &v)) return v;
         }
         const negative = n.text.len > 0 and n.text[0] == '-';
@@ -65,7 +65,7 @@ pub const Number = struct {
 /// Whether `text` is a number as JSON itself writes one, and not only as
 /// JSON5 does.
 pub fn isJson(text: []const u8) bool {
-    return c.fxjs_number_is_json(text.ptr, text.len);
+    return c.fx_json_number_is_json(text.ptr, text.len);
 }
 
 /// `f` as a `T` if it is inside `T`'s range. The bounds are powers of two,
@@ -119,7 +119,7 @@ pub fn formatFloat(buf: *[max_float_len]u8, value: anytype) []const u8 {
     const T = @TypeOf(value);
     if (@bitSizeOf(T) <= 64) {
         const bits: @Int(.unsigned, @bitSizeOf(T)) = @bitCast(value);
-        return buf[0..c.fxjs_format_float_bits(bits, math.floatMantissaBits(T), math.floatExponentBits(T), buf)];
+        return buf[0..c.fx_json_format_float_bits(bits, math.floatMantissaBits(T), math.floatExponentBits(T), buf)];
     }
     // f80 and f128: wider than the C core's floats.
     var shortest: [max_float_len]u8 = undefined;
