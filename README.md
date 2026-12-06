@@ -500,7 +500,7 @@ It depends on nothing but the standard library, and builds for
 ```bash
 zig build test        # the test suite, and a browser build of the library
 zig build example     # a tour: read, change, lay out, save, load, merge, and mistakes
-zig build bench       # the timings above
+zig build bench       # the timings above; -- --out json.json writes them as fluxion-bench-v1
 zig build docs        # API documentation into zig-out/docs
 ```
 

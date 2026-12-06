@@ -46,11 +46,21 @@ pub fn build(b: *std.Build) void {
         .root_module = demo_mod,
     })).step);
 
+    // zig build bench [-- --out json.json]: against std.json and CBOR against
+    // text, written as fluxion-bench-v1 when asked. Always optimised, the
+    // library too: an imported module keeps its own mode, so it gets a copy
+    // built the bench's way.
+    const bench_optimize: std.lang.Optimize = if (optimize == .debug) .fast else optimize;
+    const bench_lib = b.createModule(.{
+        .root_source_file = b.path("src/root.zig"),
+        .target = target,
+        .optimize = bench_optimize,
+    });
     const bench_mod = b.createModule(.{
         .root_source_file = b.path("examples/bench.zig"),
         .target = target,
-        .optimize = if (optimize == .debug) .fast else optimize,
-        .imports = &.{.{ .name = "fluxion_json", .module = mod }},
+        .optimize = bench_optimize,
+        .imports = &.{.{ .name = "fluxion_json", .module = bench_lib }},
     });
     const bench = b.addExecutable(.{ .name = "fluxion-json-bench", .root_module = bench_mod });
     const run_bench = b.addRunArtifact(bench);
