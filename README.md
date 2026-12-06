@@ -485,6 +485,7 @@ messages. Other languages use the core directly.
 | `Code/Foundation/Serialization/Managed/` | the C# binding, `Fluxion.Json` (.NET 10) |
 | `UnitTests/FoundationTest/Serialization/` | their tests: C, C3 and C# |
 | `src/` | the Zig API; tree values, `parseAs` and `stringify` stay in Zig |
+| `Data/Samples/` | the examples |
 
 ```c
 fx_json_reader r;

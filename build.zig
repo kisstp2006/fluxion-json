@@ -37,7 +37,7 @@ pub fn build(b: *std.Build) void {
     b.step("docs", "Generate API documentation into zig-out/docs").dependOn(&install_docs.step);
 
     const demo_mod = b.createModule(.{
-        .root_source_file = b.path("examples/demo.zig"),
+        .root_source_file = b.path("Data/Samples/demo.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{.{ .name = "fluxion_json", .module = mod }},
@@ -61,7 +61,7 @@ pub fn build(b: *std.Build) void {
     // built the bench's way (the C core already is).
     const bench_optimize: std.lang.Optimize = if (optimize == .debug) .fast else optimize;
     const bench_mod = b.createModule(.{
-        .root_source_file = b.path("examples/bench.zig"),
+        .root_source_file = b.path("Data/Samples/bench.zig"),
         .target = target,
         .optimize = bench_optimize,
         .imports = &.{.{ .name = "fluxion_json", .module = library(b, target, bench_optimize, core) }},
