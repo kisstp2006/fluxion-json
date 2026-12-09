@@ -458,6 +458,16 @@ that is slower is the one doing more work - `std.json` gives every item of an
 indented object a line, and this lays each object out to see whether it fits
 on one.
 
+The C# binding against `System.Text.Json`, on a scene of ten thousand
+entities shaped as the Fluxion engine writes one (`Data/Samples/Managed`,
+best of seven, two runs on the JIT and two under NativeAOT). Each token is a
+call into the C core:
+
+| | the C# binding against System.Text.Json |
+| --- | --- |
+| every token read, against `Utf8JsonReader` | about the same: 0.96 - 1.2 on the JIT, 1.0 - 1.2 under NativeAOT |
+| written indented, against `Utf8JsonWriter` | 0.7 - 0.8 of the speed on the JIT, 0.9 - 1.1 under NativeAOT |
+
 The same three documents as CBOR, against themselves as JSON text:
 
 | | CBOR against JSON text |
@@ -528,6 +538,7 @@ as well, which the test suite checks.
 zig build test        # the test suite, and a browser build of the library
 zig build example     # a tour: read, change, lay out, save, load, merge, and mistakes
 zig build bench       # the timings above; -- --out json.json writes them as fluxion-bench-v1
+dotnet run -c Release --project Data/Samples/Managed/Fluxion.Json.Bench  # the C# binding against System.Text.Json
 zig build docs        # API documentation into zig-out/docs
 zig build native      # the C core as a static and a shared library, and fluxion_json.h
 zig build test-native # the C API's tests, from C (also part of zig build test)
