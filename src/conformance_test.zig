@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: CC0-1.0
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
 //! A round trip only proves the reader and the writer agree with each other,
 //! so most of this is the other thing: what every JSON reader must take and

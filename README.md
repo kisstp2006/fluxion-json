@@ -567,14 +567,13 @@ with `parse` about every one.
 
 ## Where it sits
 
-The first tier of the Fluxion licence ladder: `CC0-1.0`, and no dependencies.
-JSON is the format other programs speak - level editors, tile editors, web
-services - so the code that reads it should cost nobody anything to use, or
-to copy a function out of.
+`MIT OR Apache-2.0`, at your option, as every Fluxion library is, and no
+dependencies. JSON is the format other programs speak - level editors, tile
+editors, web services.
 
 ## Licence
 
-`SPDX-License-Identifier: CC0-1.0`
+`SPDX-License-Identifier: MIT OR Apache-2.0`
 
-[CC0 1.0 Universal](LICENSE): a public domain dedication. Do whatever you
-like with this, no attribution required.
+MIT OR Apache-2.0, at your option: [LICENSE-MIT](LICENSE-MIT) and
+[LICENSE-APACHE](LICENSE-APACHE).

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: CC0-1.0
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // The C# binding against System.Text.Json, on a scene of 10,000 entities shaped as the Fluxion engine writes one:
 // every token read, the document parsed as a JsonDocument (what the engine's scene reader stands on) and walked, and
 // the scene written. The best of seven runs, in nanoseconds an entity.

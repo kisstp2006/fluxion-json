@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: CC0-1.0
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
 //! Reading and writing timed against `std.json`, on three documents shaped
 //! like what a game keeps in JSON: a tile map (numbers), a list of records

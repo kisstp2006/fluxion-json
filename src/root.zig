@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: CC0-1.0
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
 //! Fluxion JSON - read, write, load and save JSON: straight into Zig types,
 //! or as a tree to walk and change.

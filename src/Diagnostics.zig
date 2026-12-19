@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: CC0-1.0
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
 //! Where reading went wrong and why, in words a person can act on. Pass one
 //! in the options of any read, and print it with `{f}` when the read fails:

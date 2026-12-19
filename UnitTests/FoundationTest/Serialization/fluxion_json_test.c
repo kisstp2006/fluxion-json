@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: CC0-1.0 */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* The C API from C: tokens read from text and CBOR, mistakes and the
    diagnostics they leave, writing compact, indented and as CBOR, reformat,
    valid, and numbers both ways - against bytes the Zig library gives. */

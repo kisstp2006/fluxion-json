@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: CC0-1.0
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
 //! The C core's CBOR and string escaping, seen through the Zig API, and the
 //! `hex` the other tests write bytes with.

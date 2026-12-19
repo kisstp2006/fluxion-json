@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: CC0-1.0
+// SPDX-License-Identifier: MIT OR Apache-2.0
 <*
  Fluxion JSON for C3: JSON (strict, JSONC or JSON5) and CBOR read a token at
  a time and written a value at a time, through the C core

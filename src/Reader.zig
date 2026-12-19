@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: CC0-1.0
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
 //! JSON one token at a time, from text, from CBOR, or from a `Value` already
 //! in memory, with the same calls every way.

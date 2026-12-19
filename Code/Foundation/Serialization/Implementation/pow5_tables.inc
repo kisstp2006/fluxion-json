@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: CC0-1.0 */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* Generated: powers of five for number parsing and printing.
    Each row is a 128-bit value as {low, high} for Ryu and {high, low} for
    Eisel-Lemire, as each algorithm reads them. */

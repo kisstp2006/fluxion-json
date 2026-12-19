@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: CC0-1.0
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // The C# binding against what the Zig library reads and writes. Run with
 // `zig build test-managed`.
 using System.Text;
